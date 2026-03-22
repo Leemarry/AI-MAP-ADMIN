@@ -1,0 +1,12 @@
+import{E as m}from"./element-plus-D_uEJVmU.js";import{_ as v}from"./index-llBGJGpu.js";import{O as n,S as e,az as u,W as a,U as c,V as f,a2 as b,a3 as _,a1 as k,r as g}from"./@vue-Cdz1TlsQ.js";import{p as d,d as x,a as V,b as y}from"./@turf-BdK7szPS.js";import"./lodash-es-BlsSzObT.js";import"./@vueuse-CsOpqub7.js";import"./@element-plus-MeOsfIYV.js";import"./async-validator-CFA_igpM.js";import"./@popperjs-C5az9QE8.js";import"./@ctrl-C4Rzlq_k.js";import"./dayjs-DmgMV7iw.js";import"./memoize-one-BdPwpGay.js";import"./normalize-wheel-es-BQoi3Ox2.js";import"./@floating-ui-DCXYYTka.js";import"./d3-geo-DqPrUhTp.js";import"./d3-array-0UpHvbR7.js";const N={class:"analysis"},$={class:"content-area"},w={class:"demo-box"},B={key:0,class:"result"},T={__name:"AnalysisView",setup(A){const s=g(""),r=()=>{const i=d([116.4,39.9]),t=d([116.5,39.9]),o=x(i,t),l=d([116.4074,39.9042]),p=V(y(l,1,{units:"kilometers"}));s.value=`两点距离: ${o.toFixed(2)} km
+缓冲区面积: ${(p/1e6).toFixed(2)} km²`};return(i,t)=>{const o=m;return n(),e("div",N,[t[4]||(t[4]=u('<div class="sidebar" data-v-8724d9b1><h2 data-v-8724d9b1>空间分析</h2><p data-v-8724d9b1>使用 Turf.js 进行空间分析</p><div class="tools" data-v-8724d9b1><h3 data-v-8724d9b1>分析工具</h3><div class="tool-item" data-v-8724d9b1><span data-v-8724d9b1>📏 距离计算</span></div><div class="tool-item" data-v-8724d9b1><span data-v-8724d9b1>📐 面积计算</span></div><div class="tool-item" data-v-8724d9b1><span data-v-8724d9b1>🎯 缓冲区分析</span></div><div class="tool-item" data-v-8724d9b1><span data-v-8724d9b1>🔍 空间查询</span></div></div><div class="info" data-v-8724d9b1><p data-v-8724d9b1><strong data-v-8724d9b1>Turf.js 功能：</strong></p><ul data-v-8724d9b1><li data-v-8724d9b1>测量 (Measurement)</li><li data-v-8724d9b1>变换 (Transformation)</li><li data-v-8724d9b1>判断 (Judgment)</li><li data-v-8724d9b1>聚合 (Aggregation)</li></ul></div></div>',1)),a("div",$,[a("div",w,[t[2]||(t[2]=a("h3",null,"@turf/turf 示例",-1)),t[3]||(t[3]=a("div",{class:"code-preview"},[a("pre",null,`import * as turf from '@turf/turf'
+
+// 计算两点之间的距离
+const from = turf.point([116.4, 39.9])
+const to = turf.point([116.5, 39.9])
+const distance = turf.distance(from, to)
+console.log(distance, 'km')
+
+// 创建缓冲区
+const point = turf.point([116.4, 39.9])
+const buffered = turf.buffer(point, 5, { units: 'kilometers' })`)],-1)),c(o,{type:"primary",onClick:r},{default:f(()=>[...t[0]||(t[0]=[b("运行示例",-1)])]),_:1}),s.value?(n(),e("div",B,[t[1]||(t[1]=a("h4",null,"计算结果",-1)),a("p",null,_(s.value),1)])):k("",!0)])])])}}},H=v(T,[["__scopeId","data-v-8724d9b1"]]);export{H as default};
