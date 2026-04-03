@@ -27,18 +27,22 @@ spring:
       discovery:
         locator:
           enabled: true #开启注册中心路由功能
-      routes:  # 路由
-        - id: order-service #路由ID，没有固定要求，但是要保证唯一，建议配合服务名
-          uri: lb://order-service # 匹配提供服务的路由地址
+      routes:  # 路由配置
+        - id: sys-service # 系统服务路由
+          uri: lb://sys-service # 负载均衡到 sys-service
           predicates: # 断言
-            - Path=/order/** # 断言，路径相匹配进行路由
-        - id: point-service #路由ID，没有固定要求，但是要保证唯一，建议配合服务名
-          uri: lb://point-service # 匹配提供服务的路由地址
+            - Path=/sys/** # 匹配 /sys 开头的请求
+        - id: auth-service # 认证服务路由
+          uri: lb://auth-service # 负载均衡到 auth-service
           predicates: # 断言
-            - Path=/point/** # 断言，路径相匹配进行路由
-        - id: user-service #路由ID，没有固定要求，但是要保证唯一，建议配合服务名
-          uri: lb://user-service # 匹配提供服务的路由地址
+            - Path=/auth/** # 匹配 /auth 开头的请求
+        - id: ai-service # AI 服务路由
+          uri: lb://ai-service # 负载均衡到 ai-service
           predicates: # 断言
-            - Path=/user/** # 断言，路径相匹配进行路由
+            - Path=/ai/** # 匹配 /ai 开头的请求
+        - id: file-service # 文件服务路由
+          uri: lb://file-service # 负载均衡到 file-service
+          predicates: # 断言
+            - Path=/api/** # 匹配 /api 开头的请求
 config:
   redisTimeout: 60

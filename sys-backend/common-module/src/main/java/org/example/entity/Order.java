@@ -1,4 +1,4 @@
-package com.ushio.commonmodule.entity;
+package org.example.entity;
 
 public class Order {
 

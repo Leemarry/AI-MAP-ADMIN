@@ -1,11 +1,11 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import MapView from '../views/MapView.vue'
 import MarkersView from '../views/MarkersView.vue'
 import DrawView from '../views/DrawView.vue'
 import EditorView from '../views/EditorView.vue'
 
 const router = createRouter({
-  history: createWebHistory(),
+  history: createWebHashHistory(),
   routes: [
     {
       path: '/',

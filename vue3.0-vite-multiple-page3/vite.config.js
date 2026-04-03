@@ -10,6 +10,7 @@ import viteCompression from "vite-plugin-compression"
 export default defineConfig({
   server: {
     port: 8023,
+    open: '/index.html'
   },
   plugins: [
     vue(),
@@ -46,14 +47,36 @@ export default defineConfig({
         mapbox: path.resolve(__dirname, 'mapbox.html')
       },
       output: {
-        manualChunks(id) {
-          if (id.includes("node_modules")) {
-            return id
-              .toString()
-              .split("node_modules/")[1] 
-              .split("/")[0]
-              .toString();
+        chunkFileNames: (chunkInfo) => {
+          const name = chunkInfo.name
+          if (['vue-vendor', 'element-plus', 'mapbox', 'utils'].includes(name)) {
+            return `assets/js/vendor/[name]-[hash].js`
           }
+          return `assets/js/chunks/[name]-[hash].js`
+        },
+        entryFileNames: (chunkInfo) => {
+          const name = chunkInfo.name
+          return `assets/js/${name}/[name]-[hash].js`
+        },
+        assetFileNames: (assetInfo) => {
+          const info = assetInfo.name.split('.')
+          let extType = info[info.length - 1]
+          if (/\.(mp4|webm|ogg|mp3|wav|flac|aac)(\?.*)?$/i.test(assetInfo.name)) {
+            extType = 'media'
+          } else if (/\.(png|jpe?g|gif|svg|webp)(\?.*)?$/i.test(assetInfo.name)) {
+            extType = 'images'
+          } else if (/\.(woff2?|eot|ttf|otf)(\?.*)?$/i.test(assetInfo.name)) {
+            extType = 'fonts'
+          } else if (/\.(css)(\?.*)?$/i.test(assetInfo.name)) {
+            extType = 'css'
+          }
+          return `assets/${extType}/[name]-[hash][extname]`
+        },
+        manualChunks: {
+          'vue-vendor': ['vue', 'vue-router', 'pinia'],
+          'element-plus': ['element-plus'],
+          'mapbox': ['mapbox-gl', '@turf/turf'],
+          'utils': ['axios', 'marked', 'codemirror']
         },
       },
     },

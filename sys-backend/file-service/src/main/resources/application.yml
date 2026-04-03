@@ -1,0 +1,82 @@
+# ###########################################################
+# 服务器配置
+# ###########################################################
+server:
+  port: 8083
+  servlet:
+    context-path: /file
+
+# ###########################################################
+# Spring 核心配置
+# ###########################################################
+spring:
+  application:
+    name: file-service
+  config:
+    import: nacos:file-service-dev.yml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yml
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/my_file_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: root
+    password: 123456
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      password: 
+      database: 0
+      timeout: 3000ms
+      lettuce:
+        pool:
+          max-active: 8
+          max-wait: -1ms
+          max-idle: 8
+          min-idle: 0
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 100MB
+
+# ###########################################################
+# 本地上传配置
+# ###########################################################
+upload:
+  path: E:\Amireux\Music\uploadData
+
+# ###########################################################
+# MinIO 配置
+# ###########################################################
+minio:
+  endpoint: http://localhost:9000
+  accessKey: minioadmin
+  secretKey: minioadmin
+  bucketName: file-bucket
+
+# ###########################################################
+# MyBatis-Plus 配置
+# ###########################################################
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  global-config:
+    db-config:
+      id-type: auto
+      logic-delete-field: deletedAt
+      logic-delete-value: "NOW()"
+      logic-not-delete-value: "NULL"
+
+# ###########################################################
+# 日志配置
+# ###########################################################
+logging:
+  level:
+    org.example: debug
+    org.example.mapper: debug

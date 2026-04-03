@@ -1,0 +1,111 @@
+# ###########################################################
+# 服务器配置
+# ###########################################################
+server:
+  # 应用服务端口号：8080 是 Web 应用的常用默认端口
+  port: 8080
+  # Servlet 配置
+  servlet:
+    # 上下文路径：所有接口都以 /sys 开头，便于网关路由和接口管理
+    # 例如：原本 /sys/users 而不是 /users
+    context-path: /sys
+
+# ###########################################################
+# Spring 核心配置
+# ###########################################################
+spring:
+  # 应用名称：用于服务注册、日志标识、管理等场景使用
+  application:
+    name: sys-service
+  # Nacos 配置导入
+  config:
+    import: nacos:sys-service-dev.yml
+  # Nacos 服务发现和配置中心
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yml
+  
+  # ###########################################################
+  # 数据源配置（MySQL）
+  # ###########################################################
+  datasource:
+    # MySQL JDBC 驱动类名：MySQL Connector/J 8.x+ 版本的标准驱动类
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    # 数据库连接 URL：
+    # - localhost:3306：本地 MySQL 服务默认端口
+    # - my_sys_db：数据库名
+    # - useUnicode=true&characterEncoding=utf8：使用 UTF-8 编码防止中文乱码
+    # - useSSL=false：开发环境关闭 SSL，生产环境建议开启
+    # - serverTimezone=Asia/Shanghai：设置时区为上海，避免时间不一致问题
+    # - allowPublicKeyRetrieval=true：允许获取公钥，解决某些连接报错
+    url: jdbc:mysql://localhost:3306/my_sys_db?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    # 数据库用户名
+    username: root
+    # 数据库密码
+    password: 123456
+  
+  # ###########################################################
+  # Redis 配置
+  # ###########################################################
+  data:
+    redis:
+      # Redis 服务器地址：本地 Redis 开发环境
+      host: localhost
+      # Redis 服务端口：默认 6379
+      port: 6379
+      # Redis 密码：开发环境无密码，生产环境必须设置
+      password: 
+      # Redis 数据库索引：0-15，默认 0
+      database: 0
+      # 连接超时时间：3000ms（3秒），防止连接卡住
+      timeout: 3000ms
+      # Lettuce 连接池配置（Lettuce 是 Spring Boot 2.x+ 默认的 Redis 客户端）
+      lettuce:
+        pool:
+          # 最大活跃连接数：8，根据并发量调整
+          max-active: 8
+          # 最大等待时间：-1ms（无限等待），设置为 -1 表示不限制
+          max-wait: -1ms
+          # 最大空闲连接数：8，保持连接复用
+          max-idle: 8
+          # 最小空闲连接数：0，空闲时释放连接
+          min-idle: 0
+
+# ###########################################################
+# MyBatis-Plus 配置
+# MyBatis-Plus 是 MyBatis 的增强工具，简化 CRUD 操作
+# ###########################################################
+mybatis-plus:
+  # 全局配置
+  configuration:
+    # 下划线转驼峰：true，自动将数据库的下划线命名（如 user_name）转为 Java 驼峰命名（userName）
+    map-underscore-to-camel-case: true
+    # SQL 日志输出：控制台输出执行的 SQL 语句，方便开发调试
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+  # 全局 DB 配置
+  global-config:
+    db-config:
+      # 主键类型：auto，数据库自增 ID，对应数据库的 AUTO_INCREMENT
+      id-type: auto
+      # 软删除字段名：deletedAt，对应数据库表的 deleted_at 字段
+      # 软删除：标记删除而非物理删除，数据可恢复
+      logic-delete-field: deletedAt
+      # 软删除值："NOW()"，删除时设置为当前时间
+      logic-delete-value: "NOW()"
+      # 未删除值："NULL"，正常数据该字段为 NULL
+      logic-not-delete-value: "NULL"
+
+# ###########################################################
+# 日志配置
+# ###########################################################
+logging:
+  # 日志级别配置
+  level:
+    # 本项目包日志级别：debug，输出详细日志便于调试
+    org.example: debug
+    # Mapper 层日志级别：debug，输出 SQL 执行细节
+    org.example.mapper: debug

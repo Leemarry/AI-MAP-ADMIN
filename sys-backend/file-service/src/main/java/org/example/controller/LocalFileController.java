@@ -20,7 +20,7 @@ import org.springframework.web.multipart.MultipartFile;
  * 接口路径统一前缀：/api/file（在 application.yml 中配置的 context-path）
  */
 @RestController
-@RequestMapping("/file")
+@RequestMapping("/local")
 public class LocalFileController {
 
     @Autowired
@@ -102,8 +102,18 @@ public class LocalFileController {
             return Result.error("文件不存在");
         }
 
+        // 条件：id = ? AND storage_type = 1
+        LambdaQueryWrapper<File> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(File::getId, id)
+                .eq(File::getStorageType, StorageTypeEnum.LOCAL.getCode()); // 必须是本地存储
+
+        // 同时按 ID + 存储类型删除
+        boolean removed = fileService.remove(wrapper);
+        if (!removed) {
+            return Result.error("文件不存在或非本地存储，无法删除");
+        }
         localStorageService.deleteFile(file.getFilePath());
-        fileService.removeById(id);
+
         return Result.success();
     }
 

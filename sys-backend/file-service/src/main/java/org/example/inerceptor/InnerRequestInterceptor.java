@@ -4,7 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.vo.UserContext;
 import org.springframework.web.servlet.HandlerInterceptor;
-
+import java.util.HashMap;
+import java.util.Map;
 public class InnerRequestInterceptor implements HandlerInterceptor {
 
     /**
@@ -21,9 +22,27 @@ public class InnerRequestInterceptor implements HandlerInterceptor {
         // 判断是否是微服务内部调用
         boolean isInnerService = "true".equals(request.getHeader("X-Internal-Service"));
 
-        // 不是网关、也不是内部服务 → 直接拒绝 401
+        // 不是网关、也不是内部服务 → 直接拒绝 401，并返回JSON提示
         if (!isGateway && !isInnerService) {
+            response.setContentType("application/json;charset=utf-8");
+            response.setCharacterEncoding("UTF-8");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+
+            // 统一返回格式
+            Map<String, Object> result = new HashMap<>();
+            result.put("code", 401);
+            result.put("message", "非法请求：禁止外部直接访问服务接口，请通过网关访问");
+            result.put("success", false);
+
+            // 输出到客户端
+            // ✅ 原生 JSON，不依赖任何工具包
+            String json = "{"
+                    + "\"code\": 401,"
+                    + "\"message\": \"非法请求：禁止直接访问服务接口，请通过网关访问\","
+                    + "\"success\": false"
+                    + "}";
+
+            response.getWriter().write(json);
             return false; // 不放行
         }
 

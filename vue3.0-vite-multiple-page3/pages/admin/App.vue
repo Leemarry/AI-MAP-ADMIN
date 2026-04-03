@@ -1,9 +1,14 @@
 <template>
   <el-container class="admin-app">
-    <el-aside width="240px" class="sidebar">
-      <div class="logo">Admin Panel</div>
+    <el-aside :width="isCollapse ? '64px' : '240px'" class="sidebar">
+      <div class="logo">
+        <span v-if="!isCollapse">Admin Panel</span>
+        <span v-else>A</span>
+      </div>
       <el-menu
         :default-active="activeMenu"
+        :collapse="isCollapse"
+        :collapse-transition="false"
         router
         background-color="#001529"
         text-color="#fff"
@@ -11,7 +16,7 @@
       >
         <el-menu-item index="/">
           <el-icon><House /></el-icon>
-          <span>仪表盘</span>
+          <template #title>仪表盘</template>
         </el-menu-item>
         <el-sub-menu index="users">
           <template #title>
@@ -39,14 +44,18 @@
         </el-sub-menu>
         <el-menu-item index="/settings">
           <el-icon><Setting /></el-icon>
-          <span>系统设置</span>
+          <template #title>系统设置</template>
         </el-menu-item>
       </el-menu>
     </el-aside>
     <el-container class="main-container">
       <el-header class="header">
         <div class="header-left">
-          <a href="/index.html" class="back-link">← 返回首页</a>
+          <div class="collapse-btn" @click="toggleCollapse">
+            <el-icon v-if="isCollapse"><Expand /></el-icon>
+            <el-icon v-else><Fold /></el-icon>
+          </div>
+          <a href="/index.html" class="back-link" target="_self">← 返回首页</a>
         </div>
         <div class="header-right">
           <el-dropdown>
@@ -71,12 +80,17 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { House, User, Document, Tools, Setting } from '@element-plus/icons-vue'
+import { House, User, Document, Tools, Setting, Fold, Expand } from '@element-plus/icons-vue'
 
 const route = useRoute()
+const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
+
+const toggleCollapse = () => {
+  isCollapse.value = !isCollapse.value
+}
 </script>
 
 <style scoped>
@@ -87,6 +101,7 @@ const activeMenu = computed(() => route.path)
 .sidebar {
   background: #001529;
   overflow: hidden;
+  transition: width 0.3s ease;
 }
 
 .logo {
@@ -97,6 +112,7 @@ const activeMenu = computed(() => route.path)
   font-weight: 600;
   color: #fff;
   background: #002140;
+  transition: all 0.3s ease;
 }
 
 .main-container {
@@ -111,6 +127,29 @@ const activeMenu = computed(() => route.path)
   justify-content: space-between;
   align-items: center;
   padding: 0 24px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.collapse-btn {
+  cursor: pointer;
+  font-size: 20px;
+  color: #1d1d1f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.collapse-btn:hover {
+  background: #f5f5f7;
 }
 
 .back-link {

@@ -28,9 +28,9 @@
       <div class="demo-card">
         <h2>页面跳转</h2>
         <div class="link-buttons">
-          <a href="/about.html" class="btn btn-secondary">关于页面</a>
-          <a href="/admin.html" class="btn btn-secondary">后台管理</a>
-          <a href="/mapbox.html" class="btn btn-secondary">地图页面</a>
+          <a href="/about.html" class="btn btn-secondary" target="_self">关于页面</a>
+          <a href="/admin.html" class="btn btn-secondary" target="_self">后台管理</a>
+          <a href="/mapbox.html" class="btn btn-secondary" target="_self">地图页面</a>
         </div>
       </div>
     </section>

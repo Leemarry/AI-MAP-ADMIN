@@ -2,14 +2,14 @@
   <div class="contact-view">
     <header class="navbar">
       <div class="nav-container">
-        <a href="/index.html" class="logo">MPA Demo</a>
+        <a href="/index.html" class="logo" target="_self">MPA Demo</a>
         <nav class="nav-links">
           <router-link to="/" class="nav-link">关于我们</router-link>
           <router-link to="/team" class="nav-link">团队</router-link>
           <router-link to="/contact" class="nav-link active">联系我们</router-link>
           <router-link to="/faq" class="nav-link">常见问题</router-link>
         </nav>
-        <a href="/index.html" class="btn btn-outline">返回首页</a>
+        <a href="/index.html" class="btn btn-outline" target="_self">返回首页</a>
       </div>
     </header>
 

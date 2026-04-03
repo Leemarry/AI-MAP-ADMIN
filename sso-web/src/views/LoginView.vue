@@ -1,0 +1,289 @@
+<template>
+  <div class="login-container">
+    <div class="login-wrapper">
+      <div class="login-card">
+        <div class="login-header">
+          <h1 class="login-title">单点登录</h1>
+          <p class="login-subtitle">统一身份认证系统</p>
+        </div>
+        
+        <el-form
+          ref="loginFormRef"
+          :model="loginForm"
+          :rules="loginRules"
+          class="login-form"
+          @keyup.enter="handleLogin"
+        >
+          <el-form-item prop="username">
+            <el-input
+              v-model="loginForm.username"
+              placeholder="请输入用户名"
+              size="large"
+              prefix-icon="User"
+              clearable
+            />
+          </el-form-item>
+          
+          <el-form-item prop="password">
+            <el-input
+              v-model="loginForm.password"
+              type="password"
+              placeholder="请输入密码"
+              size="large"
+              prefix-icon="Lock"
+              show-password
+              clearable
+            />
+          </el-form-item>
+          
+          <el-form-item>
+            <div class="form-options">
+              <el-checkbox v-model="loginForm.remember">记住我</el-checkbox>
+              <a href="#" class="forgot-link">忘记密码？</a>
+            </div>
+          </el-form-item>
+          
+          <el-form-item>
+            <el-button
+              type="primary"
+              size="large"
+              :loading="loading"
+              class="login-button"
+              @click="handleLogin"
+            >
+              {{ loading ? '登录中...' : '登 录' }}
+            </el-button>
+          </el-form-item>
+        </el-form>
+        
+        <div class="login-footer">
+          <p class="footer-text">
+            登录即表示您同意我们的
+            <a href="#" class="footer-link">服务条款</a>
+            和
+            <a href="#" class="footer-link">隐私政策</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { ref, reactive } from 'vue'
+import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { User, Lock } from '@element-plus/icons-vue'
+import request from '../services/axios'
+
+const router = useRouter()
+const loginFormRef = ref(null)
+
+const loginForm = reactive({
+  username: '',
+  password: '',
+  remember: false
+})
+
+const loginRules = {
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 3, max: 20, message: '用户名长度在 3 到 20 个字符', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 6, max: 20, message: '密码长度在 6 到 20 个字符', trigger: 'blur' }
+  ]
+}
+
+const loading = ref(false)
+
+const handleLogin = async () => {
+  if (!loginFormRef.value) return
+  
+  try {
+    await loginFormRef.value.validate()
+    loading.value = true
+    
+    const response = await request.post('/auth/login', {
+      username: loginForm.username,
+      password: loginForm.password
+    })
+    
+    const { token, userInfo } = response
+    
+    localStorage.setItem('token', token)
+    localStorage.setItem('userInfo', JSON.stringify(userInfo))
+    
+    if (loginForm.remember) {
+      localStorage.setItem('rememberUsername', loginForm.username)
+    } else {
+      localStorage.removeItem('rememberUsername')
+    }
+    
+    ElMessage.success('登录成功')
+    
+    const redirectUrl = localStorage.getItem('redirectUrl')
+    if (redirectUrl) {
+      localStorage.removeItem('redirectUrl')
+      window.location.href = redirectUrl
+    } else {
+      window.location.href = '/index.html'
+    }
+    
+  } catch (error) {
+    console.error('登录失败:', error)
+    if (error !== false) {
+      ElMessage.error(error?.message || '登录失败，请检查用户名和密码')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+const initRememberUsername = () => {
+  const rememberedUsername = localStorage.getItem('rememberUsername')
+  if (rememberedUsername) {
+    loginForm.username = rememberedUsername
+    loginForm.remember = true
+  }
+}
+
+initRememberUsername()
+</script>
+
+<style scoped>
+.login-container {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #f5f5f7 0%, #ffffff 100%);
+  position: relative;
+  overflow: hidden;
+}
+
+.login-container::before {
+  content: '';
+  position: absolute;
+  top: -50%;
+  left: -50%;
+  width: 200%;
+  height: 200%;
+  background: radial-gradient(circle, rgba(0, 113, 227, 0.05) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.login-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 420px;
+  padding: 0 24px;
+}
+
+.login-card {
+  background: #ffffff;
+  border-radius: 18px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  padding: 48px 40px;
+}
+
+.login-header {
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.login-title {
+  font-size: 32px;
+  font-weight: 600;
+  color: #1d1d1f;
+  margin-bottom: 8px;
+  letter-spacing: -0.5px;
+}
+
+.login-subtitle {
+  font-size: 16px;
+  color: #86868b;
+  font-weight: 400;
+}
+
+.login-form {
+  margin-bottom: 0;
+}
+
+.login-form :deep(.el-form-item) {
+  margin-bottom: 24px;
+}
+
+.form-options {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.forgot-link {
+  color: #0071e3;
+  text-decoration: none;
+  font-size: 14px;
+  transition: opacity 0.2s;
+}
+
+.forgot-link:hover {
+  opacity: 0.7;
+}
+
+.login-button {
+  width: 100%;
+  height: 48px;
+  font-size: 16px;
+  font-weight: 500;
+  border-radius: 980px;
+  background: linear-gradient(180deg, #0077ed 0%, #0071e3 100%);
+  border: none;
+  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
+  transition: all 0.3s;
+}
+
+.login-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(0, 113, 227, 0.3);
+}
+
+.login-button:active {
+  transform: translateY(0);
+}
+
+.login-footer {
+  margin-top: 32px;
+  text-align: center;
+}
+
+.footer-text {
+  font-size: 13px;
+  color: #86868b;
+  line-height: 1.6;
+}
+
+.footer-link {
+  color: #0071e3;
+  text-decoration: none;
+  transition: opacity 0.2s;
+}
+
+.footer-link:hover {
+  opacity: 0.7;
+}
+
+@media (max-width: 480px) {
+  .login-card {
+    padding: 32px 24px;
+  }
+  
+  .login-title {
+    font-size: 28px;
+  }
+}
+</style>

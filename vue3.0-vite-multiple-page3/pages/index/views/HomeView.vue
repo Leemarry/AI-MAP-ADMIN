@@ -16,9 +16,9 @@
         <h1 class="hero-title">多页面应用架构</h1>
         <p class="hero-subtitle">基于 Vue 3 + Vite 的现代多页面应用解决方案</p>
         <div class="hero-buttons">
-          <a href="/about.html" class="btn btn-primary">了解更多</a>
-          <a href="/admin.html" class="btn btn-secondary">后台管理</a>
-          <a href="/mapbox.html" class="btn btn-outline">地图功能</a>
+          <a href="/about.html" class="btn btn-primary" target="_self">了解更多</a>
+          <a href="/admin.html" class="btn btn-secondary" target="_self">后台管理</a>
+          <a href="/mapbox.html" class="btn btn-outline" target="_self">地图功能</a>
         </div>
       </div>
     </section>

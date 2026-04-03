@@ -1,3 +1,5 @@
+server:
+  port: 9998
 spring:
   application:
     name: gateway-service
@@ -10,4 +12,47 @@ spring:
       config:
         server-addr: localhost:8848
         file-extension: yml
+    gateway:
+      default-filters:
+        - AddRequestHeader=X-Internal-Request,gateway # 添加名为origin的请求头，值为gateway
+      globalcors:
+        cors-configurations:
+          '[/**]': # 匹配所有请求
+            allowedOrigins: "*" #跨域处理 允许所有的域
+            allowedMethods: # 支持的方法
+              - GET
+              - POST
+              - PUT
+              - DELETE
+      discovery:
+        locator:
+          enabled: true #开启注册中心路由功能
+      routes:  # 路由配置
+        - id: sys-service # 系统服务路由
+          uri: lb://sys-service # 负载均衡到 sys-service
+          predicates: # 断言
+            - Path=/sys/** # 匹配 /sys 开头的请求
+        - id: auth-service # 认证服务路由
+          uri: lb://auth-service # 负载均衡到 auth-service
+          predicates: # 断言
+            - Path=/sso/** # 匹配 /sso 开头的请求
+        - id: ai-service # AI 服务路由
+          uri: lb://ai-service # 负载均衡到 ai-service
+          predicates: # 断言
+            - Path=/ai/** # 匹配 /ai 开头的请求
+        - id: file-service # 文件服务路由
+          uri: lb://file-service # 负载均衡到 file-service
+          predicates: # 断言
+            - Path=/file/** # 匹配 /file 开头的请求
+
+
+
+# 依赖传递问题 ：网关服务依赖了 common-module ，而 common-module 中包含了 MyBatis-Plus 依赖
+# 禁用数据源自动配置 (自动配置触发 ： MyBatis-Plus 会触发Spring Boot的数据源自动配置机制)
+spring.autoconfigure.exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
+config:
+  redisTimeout: 60
+  whiteList: ["/auth/login","/auth/register","/doc.html","/swagger-ui","/swagger-resources","/v3/api-docs","/webjars","/favicon.ico"]
+
 
