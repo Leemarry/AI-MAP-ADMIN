@@ -11,6 +11,8 @@ import org.example.service.FileService;
 import org.example.service.MinioStorageService;
 import org.example.util.FileUtil;
 import org.example.util.Md5Util;
+import org.example.vo.UserContext;
+import org.example.vo.VerifyResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,7 +45,6 @@ public class MinioController {
      * @param file         上传的文件对象，MultipartFile 类型
      * @param businessType 业务类型（可选），如：avatar、document、image 等
      * @param businessId   业务ID（可选），关联具体业务表的ID
-     * @param uploadUserId 上传用户ID（可选），关联 users 表
      * @return 操作结果，成功时返回上传后的文件信息
      * <p>
      * 功能说明：
@@ -56,14 +57,27 @@ public class MinioController {
     public Result<File> upload(@RequestParam("file") MultipartFile file,
                                @RequestParam(value = "businessType", required = false) String businessType,
                                @RequestParam(value = "businessId", required = false) Long businessId,
-                               @RequestHeader(value = "userid", required = false) Long uploadUserId, // 🔥 直接拿到网关传过来的请求头
-                               @RequestHeader(value = "origin", required = false) String origin, HttpServletRequest request) {
+
+                               HttpServletRequest request) {
         try {
             String md5 = Md5Util.getFileMd5(file.getInputStream());
             File existFile = fileService.getByMd5(md5);
             if (existFile != null) {
                 return Result.success(existFile);
             }
+
+
+            // ==========================================
+            // 这里直接获取当前登录用户！！！
+            // ========================================== 
+            VerifyResponse user = UserContext.get();
+
+            // 获取用户ID
+            Long userId = user.getUserId(); // 上传用户ID，关联 users 表
+            // 获取用户名
+            String username = user.getUsername();
+
+            System.out.println("当前登录用户ID：" + userId);
 
             String filePath = minioStorageService.uploadFile(file, businessType, businessId);
 
@@ -75,7 +89,7 @@ public class MinioController {
             fileEntity.setFileExt(FileUtil.getFileExtension(file.getOriginalFilename()));
             fileEntity.setMd5(md5);
             fileEntity.setStorageType(StorageTypeEnum.MINIO.getCode());
-            fileEntity.setUploadUserId(uploadUserId);
+            fileEntity.setUploadUserId(userId);
             fileEntity.setBusinessType(businessType);
             fileEntity.setBusinessId(businessId);
             fileEntity.setStatus(FileStatusEnum.NORMAL.getCode());

@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/auth")
 public class AuthController {
 
+    private static final String LOGIN_URL = "http://localhost:8025/#/login";  // 单点登录 URL
+
     @Autowired
     private AuthService authService;
 
