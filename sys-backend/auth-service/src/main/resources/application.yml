@@ -72,3 +72,4 @@ sso:
     sso-session-token-expire-seconds: 604800
     # 临时 Ticket 过期时间：30秒（单位：秒）
     temporary-ticket-expire-seconds: 30
+

@@ -13,7 +13,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import jakarta.servlet.http.HttpServletRequest;
 
 @Configuration
-public class FeignConfig {
+public class FeignInterceptorConfig {
 
     // Feign 全局拦截器 —— 每次调用都会执行
     @Bean

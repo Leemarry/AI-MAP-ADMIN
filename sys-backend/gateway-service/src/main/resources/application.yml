@@ -51,8 +51,6 @@ spring:
 # 禁用数据源自动配置 (自动配置触发 ： MyBatis-Plus 会触发Spring Boot的数据源自动配置机制)
 spring.autoconfigure.exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
 
+
 config:
   redisTimeout: 60
-  whiteList: ["/auth/login","/auth/register","/doc.html","/swagger-ui","/swagger-resources","/v3/api-docs","/webjars","/favicon.ico"]
-
-

@@ -2,15 +2,11 @@ package org.example.config;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import jakarta.annotation.PostConstruct;
 import org.example.common.Result;
 import org.example.utils.LogUtils;
 import org.example.vo.VerifyResponse;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.core.Ordered;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
@@ -19,11 +15,9 @@ import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Component
 public class AuthFilter implements GlobalFilter, Ordered {
@@ -37,29 +31,18 @@ public class AuthFilter implements GlobalFilter, Ordered {
     // 正确请求头名称（修正拼写错误）
     private static final String HEADER_NAME = "Authorization";
 
-
-    // 从配置文件注入白名单
-    @Value("${config.whiteList:[/sso/auth/login,/sso/auth/verifyTicket,/sso/auth/getTicket,/sso/auth/register,/doc.html,/swagger-ui,/swagger-resources,/v3/api-docs,/webjars,/favicon.ico]}")
-    private String whiteListStr;
-    private List<String> whiteList;
-
-    // 初始化白名单
-    @PostConstruct
-    public void initWhiteList() {
-//        whiteList = Arrays.stream(whiteListStr.split(","))
-//                .map(String::trim)
-//                .collect(Collectors.toList()); // 替换 toList() → 兼容低版本JDK
-
-        whiteList = Arrays.stream(whiteListStr.split(","))
-                .map(String::trim)
-                // 🔥 强制去掉方括号！
-                .map(s -> s.replaceAll("[\\[\\]]", ""))
-                .filter(s -> !s.isBlank())
-                .collect(Collectors.toList());
-
-
-        LogUtils.info(AuthFilter.class, "=============白名单加载完成：" + whiteList + "=============");
-    }
+    private static final List<String> WHITE_LIST = Arrays.asList(
+            "/sso/auth/login",
+            "/sso/auth/verifyTicket",
+            "/sso/auth/getTicket",
+            "/sso/auth/register",
+            "/doc.html",
+            "/swagger-ui",
+            "/swagger-resources",
+            "/v3/api-docs",
+            "/webjars",
+            "/favicon.ico"
+    );
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -152,12 +135,12 @@ public class AuthFilter implements GlobalFilter, Ordered {
      */
     private boolean isWhiteList(String path) {
         // 精确匹配 /sso/auth/login 等完整路径
-        boolean exactMatch = whiteList.contains(path);
+        boolean exactMatch = WHITE_LIST.contains(path);
         if (exactMatch) {
             return true;
         }
         // 前缀匹配（适配swagger、doc.html这类带参数的路径）
-        return whiteList.stream()
+        return WHITE_LIST.stream()
                 .anyMatch(whitePath -> path.startsWith(whitePath));
     }
     /**
