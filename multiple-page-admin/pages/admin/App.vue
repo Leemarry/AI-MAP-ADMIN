@@ -1,5 +1,11 @@
 <template>
-  <el-container class="admin-app">
+  <div v-if="appStore.appLoading" class="loading-container">
+    <el-icon class="loading-icon" :size="48">
+      <Loading />
+    </el-icon>
+    <p class="loading-text">加载中...</p>
+  </div>
+  <el-container v-else class="admin-app">
     <el-aside :width="isCollapse ? '64px' : '240px'" class="sidebar">
       <div class="logo">
         <span v-if="!isCollapse">Admin Panel</span>
@@ -66,7 +72,7 @@
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item>个人中心</el-dropdown-item>
-                <el-dropdown-item>退出登录</el-dropdown-item>
+                <el-dropdown-item @click="handleLogout">退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
           </el-dropdown>
@@ -81,19 +87,60 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { useRoute } from 'vue-router'
-import { House, User, Document, Tools, Setting, Fold, Expand } from '@element-plus/icons-vue'
+import { useRoute, useRouter } from 'vue-router'
+import { House, User, Document, Tools, Setting, Fold, Expand, Loading } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { useAppStore, useUserStore } from '../../stores'
 
 const route = useRoute()
+const router = useRouter()
+const appStore = useAppStore()
+const userStore = useUserStore()
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
 }
+
+const handleLogout = () => {
+  userStore.logout()
+  ElMessage.success('已退出登录')
+  window.location.href = '/index.html'
+}
 </script>
 
 <style scoped>
+.loading-container {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f0f2f5;
+}
+
+.loading-icon {
+  color: #1890ff;
+  animation: spin 1s linear infinite;
+}
+
+.loading-text {
+  margin-top: 16px;
+  color: #606266;
+  font-size: 14px;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .admin-app {
   height: 100vh;
 }

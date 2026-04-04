@@ -39,7 +39,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
 
     // 从配置文件注入白名单
-    @Value("${config.whiteList:[/sso/auth/login,/sso/auth/register,/doc.html,/swagger-ui,/swagger-resources,/v3/api-docs,/webjars,/favicon.ico]}")
+    @Value("${config.whiteList:[/sso/auth/login,/sso/auth/verifyTicket,/sso/auth/getTicket,/sso/auth/register,/doc.html,/swagger-ui,/swagger-resources,/v3/api-docs,/webjars,/favicon.ico]}")
     private String whiteListStr;
     private List<String> whiteList;
 

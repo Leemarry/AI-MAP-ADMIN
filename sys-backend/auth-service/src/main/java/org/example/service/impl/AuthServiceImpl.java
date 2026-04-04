@@ -3,16 +3,21 @@ package org.example.service.impl;
 import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import org.example.dto.LoginRequest;
+import org.example.dto.SsoVerifyTicketRequest;
 import org.example.entity.User;
 import org.example.mapper.UserMapper;
 import org.example.service.AuthService;
 import org.example.util.JwtUtil;
 import org.example.vo.LoginResponse;
+import org.example.vo.SsoLoginResponse;
+import org.example.vo.SsoVerifyTicketResponse;
 import org.example.vo.VerifyResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -23,17 +28,21 @@ import java.util.concurrent.TimeUnit;
  * - 集成 Redis 实现 Token 黑名单和用户 Token 缓存
  * - 使用 MD5 加密进行密码验证
  * - 使用 JWT 生成无状态 Token
+ * - 实现 SSO ticket 生成和校验功能
  * 
  * 技术实现：
  * - 密码加密：Hutool 的 DigestUtil.md5Hex()
  * - Token 生成：JwtUtil 工具类
  * - 黑名单机制：Redis 存储已失效 Token
  * - 单点登录：Redis 存储当前用户有效 Token
+ * - SSO ticket：UUID 生成，一次性使用，5 分钟过期
  * 
  * Redis Key 设计：
  * - token_blacklist:{token} - Token 黑名单，值为 "1"
  * - user_token:{userId} - 用户当前有效 Token
- * - 过期时间：7200 秒（2小时）
+ * - sso:ticket:{ticket} - SSO ticket，存储 userId 和 username
+ * - sso:token:{userId} - SSO 用户 token
+ * - 过期时间：7200 秒（2小时），ticket 300 秒（5分钟）
  */
 @Service
 public class AuthServiceImpl implements AuthService {
@@ -53,6 +62,36 @@ public class AuthServiceImpl implements AuthService {
      * 用户当前有效 Token Redis Key 前缀
      */
     private static final String USER_TOKEN_PREFIX = "user_token:";
+    
+    /**
+     * SSO ticket Redis Key 前缀
+     */
+    private static final String SSO_TICKET_PREFIX = "sso:ticket:";
+    
+    /**
+     * SSO token Redis Key 前缀
+     */
+    private static final String SSO_TOKEN_PREFIX = "sso:token:";
+    
+    /**
+     * 临时 Ticket 过期时间：30秒
+     */
+    private static long TEMPORARY_TICKET_EXPIRE_SECONDS;
+    
+    /**
+     * 业务 Token 过期时间：2小时
+     */
+    private static long BUSINESS_TOKEN_EXPIRE_SECONDS;
+
+    @Value("${sso.token.temporary-ticket-expire-seconds:30}")
+    public void setTemporaryTicketExpireSeconds(long expireSeconds) {
+        TEMPORARY_TICKET_EXPIRE_SECONDS = expireSeconds;
+    }
+
+    @Value("${sso.token.business-token-expire-seconds:7200}")
+    public void setBusinessTokenExpireSeconds(long expireSeconds) {
+        BUSINESS_TOKEN_EXPIRE_SECONDS = expireSeconds;
+    }
 
     /**
      * 用户登录实现
@@ -62,7 +101,8 @@ public class AuthServiceImpl implements AuthService {
      * - 验证用户账号状态
      * - MD5 加密输入密码并比对
      * - 生成 Access Token 和 Refresh Token
-     * - 将 Token 存入 Redis
+     * - 生成 ticket 并设置 30 秒过期
+     * - 将 Token 和 ticket 存入 Redis
      * 
      * 执行流程：
      * 1. 根据用户名查询用户是否存在
@@ -71,10 +111,11 @@ public class AuthServiceImpl implements AuthService {
      * 4. 比对数据库中的加密密码
      * 5. 使用 JwtUtil 生成 Access Token（2小时）和 Refresh Token（7天）
      * 6. 将 Access Token 存入 Redis（key: user_token:{userId}）
-     * 7. 返回登录响应
+     * 7. 生成 ticket，存入 Redis 并设置 30 秒过期
+     * 8. 返回登录响应
      * 
      * @param request 登录请求（包含用户名和密码）
-     * @return 登录响应（包含 Token 和用户信息）
+     * @return 登录响应（包含 Token、ticket 和用户信息）
      * @throws RuntimeException 用户不存在/账号禁用/密码错误
      */
     @Override
@@ -97,17 +138,22 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("密码错误");
         }
 
-        String accessToken = JwtUtil.generateAccessToken(user.getId(), user.getUsername());
-        String refreshToken = JwtUtil.generateRefreshToken(user.getId(), user.getUsername());
+        String businessToken = JwtUtil.generateBusinessToken(user.getId(), user.getUsername());
+        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername());
 
-        redisTemplate.opsForValue().set(USER_TOKEN_PREFIX + user.getId(), accessToken, 7200, TimeUnit.SECONDS);
+        redisTemplate.opsForValue().set(USER_TOKEN_PREFIX + user.getId(), businessToken, BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
+
+        String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
+        String ticketInfo = user.getId() + ":" + user.getUsername();
+        redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
         return LoginResponse.builder()
-                .accessToken(accessToken)
-                .refreshToken(refreshToken)
+                .accessToken(businessToken)
+                .refreshToken(ssoSessionToken)
                 .userId(user.getId())
                 .username(user.getUsername())
                 .nickname(user.getNickname())
+                .ticket(temporaryTicket)
                 .build();
     }
 
@@ -187,7 +233,8 @@ public class AuthServiceImpl implements AuthService {
         try {
             Long userId = JwtUtil.getUserId(token);
             redisTemplate.delete(USER_TOKEN_PREFIX + userId);
-            redisTemplate.opsForValue().set(TOKEN_BLACKLIST_PREFIX + token, "1", 7200, TimeUnit.SECONDS);
+            redisTemplate.delete(SSO_TOKEN_PREFIX + userId);
+            redisTemplate.opsForValue().set(TOKEN_BLACKLIST_PREFIX + token, "1", BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
         }
     }
@@ -217,6 +264,119 @@ public class AuthServiceImpl implements AuthService {
     }
 
     /**
+     * SSO 登录 - 生成 ticket
+     * 
+     * 功能说明：
+     * - 验证用户名和密码
+     * - 验证成功后生成一次性 ticket
+     * - 将 ticket 存入 Redis，设置 5 分钟过期时间
+     * - 返回 ticket
+     * 
+     * @param request 登录请求（包含用户名和密码）
+     * @return SSO 登录响应（包含 ticket）
+     * @throws RuntimeException 用户不存在/账号禁用/密码错误
+     */
+    @Override
+    public SsoLoginResponse ssoLogin(LoginRequest request) {
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, request.getUsername());
+        User user = userMapper.selectOne(wrapper);
+
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+
+        if (user.getStatus() != 1) {
+            throw new RuntimeException("账号已被禁用");
+        }
+
+        String inputPassword = DigestUtil.md5Hex(request.getPassword());
+        if (!inputPassword.equals(user.getPassword())) {
+            throw new RuntimeException("密码错误");
+        }
+
+        String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
+        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername());
+        
+        String ticketInfo = user.getId() + ":" + user.getUsername();
+        redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
+        
+        return SsoLoginResponse.builder()
+                .ticket(temporaryTicket)
+                .ssoSessionToken(ssoSessionToken)
+                .build();
+    }
+
+    /**
+     * SSO 校验 ticket - 校验 ticket 并返回 token
+     * 
+     * 功能说明：
+     * - 从 Redis 中获取 ticket 对应的用户信息
+     * - 校验通过后立即删除 ticket（一次性使用）
+     * - 生成 JWT token 并返回
+     * 
+     * @param request 校验请求（包含 ticket）
+     * @return SSO 校验响应（包含 token 和用户信息）
+     * @throws RuntimeException ticket 无效或已过期
+     */
+    @Override
+    public SsoVerifyTicketResponse ssoVerifyTicket(SsoVerifyTicketRequest request) {
+        String ticket = request.getTicket();
+        String ticketKey = SSO_TICKET_PREFIX + ticket;
+        
+        Object ticketInfoObj = redisTemplate.opsForValue().get(ticketKey);
+        if (ticketInfoObj == null) {
+            throw new RuntimeException("ticket 无效或已过期");
+        }
+        
+        String ticketInfo = ticketInfoObj.toString();
+        String[] parts = ticketInfo.split(":");
+        if (parts.length != 2) {
+            throw new RuntimeException("ticket 格式错误");
+        }
+        
+        Long userId = Long.parseLong(parts[0]);
+        String username = parts[1];
+        
+        redisTemplate.delete(ticketKey);
+        
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        
+        String businessToken = JwtUtil.generateBusinessToken(userId, username); // 生成业务 Token ，用于后续请求
+        redisTemplate.opsForValue().set(SSO_TOKEN_PREFIX + userId, businessToken, BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
+        
+        return SsoVerifyTicketResponse.builder()
+                .token(businessToken)
+                .userId(userId)
+                .username(username)
+                .nickname(user.getNickname())
+                .build();
+    }
+
+    /**
+     * SSO 统一登出
+     * 
+     * 功能说明：
+     * - 清除 Redis 中存储的用户 token
+     * - 将当前 token 加入黑名单
+     * 
+     * @param token JWT Token
+     */
+    @Override
+    public void ssoLogout(String token) {
+        try {
+            Long userId = JwtUtil.getUserId(token);
+            redisTemplate.delete(SSO_TOKEN_PREFIX + userId);
+            redisTemplate.delete(USER_TOKEN_PREFIX + userId);
+            redisTemplate.opsForValue().set(TOKEN_BLACKLIST_PREFIX + token, "1", BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
+        } catch (Exception e) {
+        }
+    }
+
+    /**
      * 检查 Token 是否在黑名单中
      * 
      * 功能说明：
@@ -230,5 +390,50 @@ public class AuthServiceImpl implements AuthService {
      */
     private boolean isTokenInBlacklist(String token) {
         return Boolean.TRUE.equals(redisTemplate.hasKey(TOKEN_BLACKLIST_PREFIX + token));
+    }
+    
+    /**
+     * 根据 accessToken 获取新的 ticket 实现
+     * 
+     * 功能说明：
+     * - 验证 accessToken 是否有效
+     * - 如果有效，生成新的 15 秒 ticket
+     * - 返回 ticket
+     * 
+     * @param accessToken JWT accessToken
+     * @return 新的 ticket
+     * @throws RuntimeException token 无效或已过期
+     */
+    @Override
+    public String getTicket(String ssoSessionToken) {
+        try {
+            if (isTokenInBlacklist(ssoSessionToken)) {
+                throw new RuntimeException("SSO 会话已失效");
+            }
+            
+            if (!JwtUtil.validateToken(ssoSessionToken)) {
+                throw new RuntimeException("SSO 会话无效或已过期");
+            }
+            
+            Long userId = JwtUtil.getUserId(ssoSessionToken);
+            String username = JwtUtil.getUsername(ssoSessionToken);
+            
+            User user = userMapper.selectById(userId);
+            if (user == null) {
+                throw new RuntimeException("用户不存在");
+            }
+            
+            if (user.getStatus() != 1) {
+                throw new RuntimeException("账号已被禁用");
+            }
+            
+            String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
+            String ticketInfo = user.getId() + ":" + user.getUsername();
+            redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
+            
+            return temporaryTicket;
+        } catch (Exception e) {
+            throw new RuntimeException(e.getMessage());
+        }
     }
 }

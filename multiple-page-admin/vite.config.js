@@ -10,7 +10,13 @@ import viteCompression from "vite-plugin-compression"
 export default defineConfig({
   server: {
     port: 8023,
-    open: '/index.html'
+    open: '/index.html',
+    proxy: {
+      '/sso': {
+        target: 'http://localhost:9900',
+        changeOrigin: true
+      }
+    }
   },
   plugins: [
     vue(),

@@ -1,7 +1,10 @@
 package org.example.service;
 
 import org.example.dto.LoginRequest;
+import org.example.dto.SsoVerifyTicketRequest;
 import org.example.vo.LoginResponse;
+import org.example.vo.SsoLoginResponse;
+import org.example.vo.SsoVerifyTicketResponse;
 import org.example.vo.VerifyResponse;
 
 /**
@@ -16,12 +19,15 @@ import org.example.vo.VerifyResponse;
  * 2. Token 校验 - 验证 Token 有效性（给网关用）
  * 3. 用户登出 - 将 Token 加入黑名单，立即失效
  * 4. Token 解析 - 从 Token 中提取用户 ID
+ * 5. SSO 登录 - 验证账号密码，生成 ticket
+ * 6. SSO 校验 ticket - 校验 ticket 并返回 token
  * 
  * 使用场景：
  * - 用户登录获取 Token
  * - 网关统一鉴权
  * - 用户主动退出登录
  * - 其他微服务获取用户 ID
+ * - 单点登录流程
  */
 public interface AuthService {
     
@@ -94,4 +100,58 @@ public interface AuthService {
      * @return 用户 ID，Token 无效时返回 null
      */
     Long getUserIdByToken(String token);
+    
+    /**
+     * SSO 登录 - 生成 ticket
+     * 
+     * 功能说明：
+     * - 验证用户名和密码
+     * - 验证成功后生成一次性 ticket
+     * - 将 ticket 存入 Redis，设置 5 分钟过期时间
+     * - 返回 ticket
+     * 
+     * @param request 登录请求（包含用户名和密码）
+     * @return SSO 登录响应（包含 ticket）
+     * @throws RuntimeException 用户不存在/账号禁用/密码错误
+     */
+    SsoLoginResponse ssoLogin(LoginRequest request);
+    
+    /**
+     * SSO 校验 ticket - 校验 ticket 并返回 token
+     * 
+     * 功能说明：
+     * - 从 Redis 中获取 ticket 对应的用户信息
+     * - 校验通过后立即删除 ticket（一次性使用）
+     * - 生成 JWT token 并返回
+     * 
+     * @param request 校验请求（包含 ticket）
+     * @return SSO 校验响应（包含 token 和用户信息）
+     * @throws RuntimeException ticket 无效或已过期
+     */
+    SsoVerifyTicketResponse ssoVerifyTicket(SsoVerifyTicketRequest request);
+    
+    /**
+     * SSO 统一登出
+     * 
+     * 功能说明：
+     * - 清除 Redis 中存储的用户 token
+     * - 将当前 token 加入黑名单
+     * 
+     * @param token JWT Token
+     */
+    void ssoLogout(String token);
+    
+    /**
+     * 根据 accessToken 获取新的 ticket
+     * 
+     * 功能说明：
+     * - 验证 accessToken 是否有效
+     * - 如果有效，生成新的 15 秒 ticket
+     * - 返回 ticket
+     * 
+     * @param accessToken JWT accessToken
+     * @return 新的 ticket
+     * @throws RuntimeException token 无效或已过期
+     */
+    String getTicket(String accessToken);
 }

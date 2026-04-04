@@ -1,7 +1,7 @@
 <template>
   <div class="login-container">
     <div class="login-wrapper">
-      <div class="login-card">
+      <div class="login-card" v-if="!checking">
         <div class="login-header">
           <h1 class="login-title">单点登录</h1>
           <p class="login-subtitle">统一身份认证系统</p>
@@ -65,18 +65,26 @@
           </p>
         </div>
       </div>
+      
+      <div class="login-card checking-card" v-else>
+        <div class="checking-content">
+          <div class="loading-spinner"></div>
+          <p class="checking-text">正在验证登录状态...</p>
+        </div>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, reactive, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { User, Lock } from '@element-plus/icons-vue'
 import request from '../services/axios'
 
 const router = useRouter()
+const route = useRoute()
 const loginFormRef = ref(null)
 
 const loginForm = reactive({
@@ -97,6 +105,41 @@ const loginRules = {
 }
 
 const loading = ref(false)
+const checking = ref(false)
+let redirectUrl = ''
+
+const getCookie = (name) => {
+  const value = `; ${document.cookie}`
+  const parts = value.split(`; ${name}=`)
+  if (parts.length === 2) {
+    return parts.pop().split(';').shift()
+  }
+  return null
+}
+
+const tryGetTicketByCookie = async () => {
+  try {
+    // const ticketCookie = getCookie('sso_ticket')
+    // if (!ticketCookie) {
+    //   console.log('未找到 sso_ticket cookie')
+    //   return false
+    // }
+    
+    console.log('找到 ticket，尝试获取 ticket')
+    const ticket = await request.get('/sso/auth/getTicket')
+    console.log('获取到 ticket:', ticket)
+    
+    if (redirectUrl) {
+      const separator = redirectUrl.includes('?') ? '&' : '?'
+      window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
+      return true
+    }
+    return false
+  } catch (error) {
+    console.log('通过 cookie 获取 ticket 失败:', error)
+    return false
+  }
+}
 
 const handleLogin = async () => {
   if (!loginFormRef.value) return
@@ -105,15 +148,12 @@ const handleLogin = async () => {
     await loginFormRef.value.validate()
     loading.value = true
     
-    const response = await request.post('/auth/login', {
+    const response = await request.post('/sso/auth/login', {
       username: loginForm.username,
       password: loginForm.password
     })
-    
-    const { token, userInfo } = response
-    
-    localStorage.setItem('token', token)
-    localStorage.setItem('userInfo', JSON.stringify(userInfo))
+    console.log('response', response)
+    const { ticket } = response
     
     if (loginForm.remember) {
       localStorage.setItem('rememberUsername', loginForm.username)
@@ -123,10 +163,9 @@ const handleLogin = async () => {
     
     ElMessage.success('登录成功')
     
-    const redirectUrl = localStorage.getItem('redirectUrl')
     if (redirectUrl) {
-      localStorage.removeItem('redirectUrl')
-      window.location.href = redirectUrl
+      const separator = redirectUrl.includes('?') ? '&' : '?'
+      window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
     } else {
       window.location.href = '/index.html'
     }
@@ -149,7 +188,21 @@ const initRememberUsername = () => {
   }
 }
 
-initRememberUsername()
+onMounted(async () => {
+  redirectUrl = route.query.redirect || ''
+  if (redirectUrl) {
+    redirectUrl = decodeURIComponent(redirectUrl)
+  }
+  initRememberUsername()
+  
+  if (redirectUrl) {
+    checking.value = true
+    const success = await tryGetTicketByCookie()
+    if (!success) {
+      checking.value = false
+    }
+  }
+})
 </script>
 
 <style scoped>
@@ -285,5 +338,37 @@ initRememberUsername()
   .login-title {
     font-size: 28px;
   }
+}
+
+.checking-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 400px;
+}
+
+.checking-content {
+  text-align: center;
+}
+
+.loading-spinner {
+  width: 50px;
+  height: 50px;
+  border: 4px solid #f3f3f3;
+  border-top: 4px solid #0071e3;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+  margin: 0 auto 20px;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.checking-text {
+  font-size: 16px;
+  color: #86868b;
+  margin: 0;
 }
 </style>

@@ -6,6 +6,8 @@ import com.auth0.jwt.algorithms.Algorithm;
 import com.auth0.jwt.exceptions.JWTDecodeException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
 import com.auth0.jwt.interfaces.DecodedJWT;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 import java.util.Date;
 import java.util.HashMap;
@@ -15,19 +17,39 @@ import java.util.Map;
  * JWT 工具类
  * 提供 Token 的生成、解析、校验功能
  */
+@Component
 public class JwtUtil {
 
     private static final String SECRET_KEY = "sys-backend-jwt-secret-key-2024";
-    private static final long ACCESS_TOKEN_EXPIRE = 7200; // 2小时
-    private static final long REFRESH_TOKEN_EXPIRE = 604800; // 7天
-    //用户的用户名
-    private static final String USERNAME = "sys-backend" ;
-    public static String generateAccessToken(Long userId, String username) {
-        return generateToken(userId, username, ACCESS_TOKEN_EXPIRE);
+
+    private static final String ISSUER = "sys-backend";
+
+    /**
+     * 业务 Token 过期时间：2小时（单位：秒）
+     */
+    private static long BUSINESS_TOKEN_EXPIRE_SECONDS;
+
+    /**
+     * SSO 会话 Token 过期时间：7天（单位：秒）
+     */
+    private static long SSO_SESSION_TOKEN_EXPIRE_SECONDS;
+
+    @Value("${sso.token.business-token-expire-seconds:7200}")
+    public void setBusinessTokenExpireSeconds(long expireSeconds) {
+        BUSINESS_TOKEN_EXPIRE_SECONDS = expireSeconds;
     }
 
-    public static String generateRefreshToken(Long userId, String username) {
-        return generateToken(userId, username, REFRESH_TOKEN_EXPIRE);
+    @Value("${sso.token.sso-session-token-expire-seconds:604800}")
+    public void setSsoSessionTokenExpireSeconds(long expireSeconds) {
+        SSO_SESSION_TOKEN_EXPIRE_SECONDS = expireSeconds;
+    }
+
+    public static String generateBusinessToken(Long userId, String username) {
+        return generateToken(userId, username, BUSINESS_TOKEN_EXPIRE_SECONDS);
+    }
+
+    public static String generateSsoSessionToken(Long userId, String username) {
+        return generateToken(userId, username, SSO_SESSION_TOKEN_EXPIRE_SECONDS);
     }
 
     private static String generateToken(Long userId, String username, long expireSeconds) {
@@ -36,11 +58,11 @@ public class JwtUtil {
 
         Algorithm algorithm = Algorithm.HMAC256(SECRET_KEY);
         return JWT.create()
-                .withClaim("userId", userId) // 添加自定义字段
-                .withClaim("username", username) // 添加自定义字段
-                .withIssuedAt(now) // 设置签发时间
-                .withExpiresAt(expireDate) // 设置过期时间
-                .withIssuer(USERNAME) // 设置签发者
+                .withClaim("userId", userId)
+                .withClaim("username", username)
+                .withIssuedAt(now)
+                .withExpiresAt(expireDate)
+                .withIssuer(ISSUER)
                 .sign(algorithm);
     }
 

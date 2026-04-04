@@ -1,3 +1,9 @@
-// 所有系统共用 同一个登录页   http://localhost:8025/#/login
+import router from './index'
+import { createSSOGuard } from '@/utils/sso'
 
-permission.js / 路由守卫改成
+const ssoGuard = createSSOGuard({
+  ssoLoginUrl: 'http://localhost:8025/#/login',
+  appLoginUrl: '/sso/auth/verifyTicket'
+})
+
+router.beforeEach(ssoGuard)

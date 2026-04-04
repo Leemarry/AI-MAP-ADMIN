@@ -1,7 +1,7 @@
 #此配置文件中的内容为nacos配置列表中的内容
 #此文件本身并无作用，实际项目中可以删除，仅为了方便大家复制粘贴
 server:
-  port: 9998
+  port: 9900
 spring:
   redis:
     host: localhost
@@ -35,7 +35,7 @@ spring:
         - id: auth-service # 认证服务路由
           uri: lb://auth-service # 负载均衡到 auth-service
           predicates: # 断言
-            - Path=/auth/** # 匹配 /auth 开头的请求
+            - Path=/sso/** # 匹配 /auth 开头的请求
         - id: ai-service # AI 服务路由
           uri: lb://ai-service # 负载均衡到 ai-service
           predicates: # 断言

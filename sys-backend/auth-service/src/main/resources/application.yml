@@ -2,7 +2,7 @@
 # 服务器配置
 # ###########################################################
 server:
-  port: 8081
+  port: 8801
   servlet:
     context-path: /sso
 
@@ -60,3 +60,15 @@ mybatis-plus:
 logging:
   level:
     org.example: debug
+
+# ###########################################################
+# SSO Token 配置
+# ###########################################################
+sso:
+  token:
+    # 业务 Token 过期时间：2小时（单位：秒）
+    business-token-expire-seconds: 7200
+    # SSO 会话 Token 过期时间：7天（单位：秒）
+    sso-session-token-expire-seconds: 604800
+    # 临时 Ticket 过期时间：30秒（单位：秒）
+    temporary-ticket-expire-seconds: 30

@@ -1,5 +1,11 @@
 <template>
-  <el-container class="mapbox-app">
+  <div v-if="appStore.appLoading" class="loading-container">
+    <el-icon class="loading-icon" :size="48">
+      <Loading />
+    </el-icon>
+    <p class="loading-text">加载中...</p>
+  </div>
+  <el-container v-else class="mapbox-app">
     <el-aside :width="isCollapse ? '64px' : '240px'" class="sidebar">
       <div class="logo">
         <span v-if="!isCollapse">Mapbox AI Tools</span>
@@ -55,9 +61,11 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Picture, Location, Document, Tools, Fold, Expand } from '@element-plus/icons-vue'
+import { Picture, Location, Document, Tools, Fold, Expand, Loading } from '@element-plus/icons-vue'
+import { useAppStore } from '../../stores'
 
 const route = useRoute()
+const appStore = useAppStore()
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
 
@@ -67,6 +75,36 @@ const toggleCollapse = () => {
 </script>
 
 <style scoped>
+.loading-container {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #f0f2f5;
+}
+
+.loading-icon {
+  color: #1890ff;
+  animation: spin 1s linear infinite;
+}
+
+.loading-text {
+  margin-top: 16px;
+  color: #606266;
+  font-size: 14px;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .mapbox-app {
   height: 100vh;
 }

@@ -23,6 +23,13 @@ export default defineConfig({
   },
   server: {
     port: 8025,
-    open: true
+    open: true,
+    proxy: {
+      '/api': {
+        target: 'http://localhost:9900',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, '')
+      }
+    }
   }
 })
