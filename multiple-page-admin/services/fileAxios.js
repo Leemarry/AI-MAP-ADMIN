@@ -1,13 +1,17 @@
 import axios from 'axios'
-import config from '../config'
 
 const service = axios.create({
-  baseURL: config[import.meta.env.MODE].baseUrl,
-  timeout: 15000
+  baseURL: '/file',
+  timeout: 15000,
+  withCredentials: true
 })
 
 service.interceptors.request.use(
   config => {
+    const token = localStorage.getItem('BUSINESS_TOKEN')
+    if (token) {
+      config.headers['Authorization'] = `Bearer ${token}`
+    }
     return config
   },
   error => {

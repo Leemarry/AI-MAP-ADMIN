@@ -73,3 +73,16 @@ sso:
     # 临时 Ticket 过期时间：30秒（单位：秒）
     temporary-ticket-expire-seconds: 30
 
+file-service:
+  url: http://localhost:8802
+
+seata:
+  enabled: true
+  application-id: ${spring.application.name}
+  tx-service-group: my_test_group
+  service:
+    vgroup-mapping:
+      my_test_group: default
+    grouplist:
+      default: 127.0.0.1:8091
+

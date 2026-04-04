@@ -9,7 +9,7 @@ CREATE TABLE `users` (
   `nickname` varchar(50) DEFAULT NULL COMMENT '昵称/显示名',
   `email` varchar(100) DEFAULT NULL COMMENT '邮箱',
   `phone` varchar(20) DEFAULT NULL COMMENT '手机号',
-  `avatar` varchar(255) DEFAULT NULL COMMENT '头像',
+  `avatar` bigint DEFAULT NULL COMMENT '头像ID',
   `gender` tinyint DEFAULT 0 COMMENT '性别 0=未知 1=男 2=女',
   `birthday` date DEFAULT NULL COMMENT '生日',
   `status` tinyint NOT NULL DEFAULT 1 COMMENT '账号状态 1=正常 0=禁用 2=未激活',
@@ -45,7 +45,7 @@ BEGIN
             CONCAT('用户', i),                                  -- 昵称
             CONCAT('user', i, '@example.com'),                  -- 邮箱
             CONCAT('13800', LPAD(i, 6, '0')),                   -- 手机号不重复
-            CONCAT('https://avatar.com/user', i, '.png'),       -- 头像
+            CONCAT(i),       -- 头像ID  
             FLOOR(1 + (RAND() * 2)),                            -- 性别随机 1/2
             IF(i = 1, 9, IF(i = 2, 2, 1))                       -- 第1个超管，第2个管理员，其余普通用户
         );

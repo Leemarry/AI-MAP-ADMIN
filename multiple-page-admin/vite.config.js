@@ -15,6 +15,10 @@ export default defineConfig({
       '/sso': {
         target: 'http://localhost:9900',
         changeOrigin: true
+      },
+      '/file': {
+        target: 'http://localhost:9900',
+        changeOrigin: true
       }
     }
   },

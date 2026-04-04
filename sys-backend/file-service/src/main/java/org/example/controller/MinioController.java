@@ -247,4 +247,20 @@ public class MinioController {
         java.util.List<File> files = fileService.list(wrapper);
         return Result.success(files);
     }
+
+    @PostMapping("/batch")
+    public Result<java.util.List<File>> getFilesByIds(@RequestBody java.util.List<Long> fileIds) {
+        java.util.List<File> files = fileService.getFilesByIds(fileIds);
+        return Result.success(files);
+    }
+
+    @DeleteMapping("/batch")
+    public Result<Void> deleteFilesByIds(@RequestBody java.util.List<Long> fileIds) {
+        try {
+            fileService.deleteFilesByIds(fileIds);
+            return Result.success();
+        } catch (Exception e) {
+            return Result.error("批量删除文件失败: " + e.getMessage());
+        }
+    }
 }

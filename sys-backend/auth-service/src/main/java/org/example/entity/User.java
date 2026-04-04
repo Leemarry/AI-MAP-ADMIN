@@ -28,7 +28,7 @@ public class User {
     
     private String phone;
     
-    private String avatar;
+    private Long avatar;
     
     private Integer gender;
     

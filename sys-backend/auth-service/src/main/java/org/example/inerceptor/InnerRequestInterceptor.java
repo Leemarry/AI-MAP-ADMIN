@@ -12,16 +12,17 @@ import java.util.List;
 public class InnerRequestInterceptor implements HandlerInterceptor {
 
     private static final List<String> whiteList = Arrays.asList(
-        "/sso/auth/login",
-        "/sso/auth/verifyTicket",
-        "/sso/auth/getTicket",
-        "/sso/auth/register",
-        "/doc.html",
-        "/swagger-ui",
-        "/swagger-resources",
-        "/v3/api-docs",
-        "/webjars",
-        "/favicon.ico"
+            "/sso/auth/login",
+            "/sso/auth/verify",
+            "/sso/auth/verifyTicket",
+            "/sso/auth/getTicket",
+            "/sso/auth/register",
+            "/doc.html",
+            "/swagger-ui",
+            "/swagger-resources",
+            "/v3/api-docs",
+            "/webjars",
+            "/favicon.ico"
     );
 
     @Override

@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 
+const TOKEN_KEY = import.meta.env.VITE_USER_TOKEN_KEY
 export const useUserStore = defineStore('user', () => {
-  const token = ref(localStorage.getItem('TOKEN') || '')
+  const token = ref(localStorage.getItem(TOKEN_KEY) || '')
   const userInfo = ref(null)
 
   const isLoggedIn = computed(() => !!token.value)
@@ -10,9 +11,9 @@ export const useUserStore = defineStore('user', () => {
   const setToken = (newToken) => {
     token.value = newToken
     if (newToken) {
-      localStorage.setItem('TOKEN', newToken)
+      localStorage.setItem(TOKEN_KEY, newToken)
     } else {
-      localStorage.removeItem('TOKEN')
+      localStorage.removeItem(TOKEN_KEY)
     }
   }
 
@@ -23,7 +24,7 @@ export const useUserStore = defineStore('user', () => {
   const logout = () => {
     token.value = ''
     userInfo.value = null
-    localStorage.removeItem('TOKEN')
+    localStorage.removeItem(TOKEN_KEY)
   }
 
   return {

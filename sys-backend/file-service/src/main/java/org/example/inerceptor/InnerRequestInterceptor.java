@@ -4,8 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.example.vo.UserContext;
 import org.springframework.web.servlet.HandlerInterceptor;
-import java.util.HashMap;
-import java.util.Map;
+
 public class InnerRequestInterceptor implements HandlerInterceptor {
 
     /**
@@ -28,12 +27,6 @@ public class InnerRequestInterceptor implements HandlerInterceptor {
             response.setCharacterEncoding("UTF-8");
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
 
-            // 统一返回格式
-            Map<String, Object> result = new HashMap<>();
-            result.put("code", 401);
-            result.put("message", "非法请求：禁止外部直接访问服务接口，请通过网关访问");
-            result.put("success", false);
-
             // 输出到客户端
             // ✅ 原生 JSON，不依赖任何工具包
             String json = "{"
@@ -47,9 +40,18 @@ public class InnerRequestInterceptor implements HandlerInterceptor {
         }
 
         // 如果是网关请求 → 从请求头取出用户信息存入上下文
+        String userIdStr = request.getHeader("X-User-Id");
+        String username = request.getHeader("X-Username");
+        if (userIdStr != null && !userIdStr.isEmpty() && username != null && !username.isEmpty()) {
+            UserContext.set(Long.valueOf(userIdStr), username);
+        }
         if (isGateway) {
-            String userIdStr = request.getHeader("X-User-Id");
-            String username = request.getHeader("X-Username");
+            if (userIdStr == null || userIdStr.isEmpty()) {
+                response.setContentType("application/json;charset=utf-8");
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.getWriter().write("{\"code\":401,\"message\":\"未登录或登录已过期\",\"success\":false}");
+                return false;
+            }
             UserContext.set(Long.valueOf(userIdStr), username);
         }
 

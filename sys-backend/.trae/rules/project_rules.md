@@ -13,7 +13,7 @@ AI在执行后端项目开发时，需严格遵循以下规范，核心禁令必
 ### 响应格式
 统一使用 `Result<T>`，`Result.success(data)` 或 `Result.error("消息")`
 ### 日志
-系统日志必须使用 LogUtils
+系统日志必须使用 LogUtils 并且 检查一下 LogUtils 类的定义确认打印不报错
 ### 异常
 Controller 层 try-catch 返回 `Result.error()`，Service 层抛 `RuntimeException`
 ## 模块协作

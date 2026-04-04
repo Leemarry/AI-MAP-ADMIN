@@ -21,22 +21,22 @@ public class FeignInterceptorConfig {
         return new RequestInterceptor() {
             @Override
             public void apply(RequestTemplate template) {
-                // ====================== 你想塞什么，这里写 ======================
+                // 始终添加内部服务调用标识，确保即使没有 HTTP 请求上下文也能通过拦截器
+                template.header("X-Internal-Service", "true");
 
-                // 1. 获取当前请求的 request
+                // 如果有 HTTP 请求上下文，再传递用户信息
                 RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
-                if (attributes == null) return;
-                HttpServletRequest request = ((ServletRequestAttributes) attributes).getRequest();
-
-                // 2. 往 Feign 请求头里塞东西（示例：username、userId、自定义头）
-                String username = request.getHeader("X-Username");
-                String userId = request.getHeader("X-User-Id");
-
-                template.header("X-Username", username);
-                template.header("X-User-Id", userId);
-                template.header("X-Internal-Service", "true"); // 自定义头
-
-                // =================================================================
+                if (attributes != null) {
+                    HttpServletRequest request = ((ServletRequestAttributes) attributes).getRequest();
+                    String username = request.getHeader("X-Username");
+                    String userId = request.getHeader("X-User-Id");
+                    if (username != null) {
+                        template.header("X-Username", username);
+                    }
+                    if (userId != null) {
+                        template.header("X-User-Id", userId);
+                    }
+                }
             }
         };
     }

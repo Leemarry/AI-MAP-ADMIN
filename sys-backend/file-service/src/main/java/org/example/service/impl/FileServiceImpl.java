@@ -5,7 +5,13 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import org.example.entity.File;
 import org.example.mapper.FileMapper;
 import org.example.service.FileService;
+import org.example.service.MinioStorageService;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+
+import java.util.Collections;
+import java.util.List;
 
 /**
  * 文件服务实现类
@@ -17,6 +23,9 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class FileServiceImpl extends ServiceImpl<FileMapper, File> implements FileService {
+
+    @Autowired
+    private MinioStorageService minioStorageService;
 
     /**
      * 根据 MD5 值查询文件
@@ -42,5 +51,31 @@ public class FileServiceImpl extends ServiceImpl<FileMapper, File> implements Fi
         LambdaQueryWrapper<File> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(File::getMd5, md5);
         return getOne(wrapper);
+    }
+
+    @Override
+    public List<File> getFilesByIds(List<Long> fileIds) {
+        if (CollectionUtils.isEmpty(fileIds)) {
+            return Collections.emptyList();
+        }
+        LambdaQueryWrapper<File> wrapper = new LambdaQueryWrapper<>();
+        wrapper.in(File::getId, fileIds);
+        return list(wrapper);
+    }
+
+    @Override
+    public void deleteFilesByIds(List<Long> fileIds) {
+        if (CollectionUtils.isEmpty(fileIds)) {
+            return;
+        }
+        List<File> files = getFilesByIds(fileIds);
+        for (File file : files) {
+            try {
+                minioStorageService.deleteFile(file.getFilePath());
+            } catch (Exception e) {
+                throw new RuntimeException("删除文件失败: " + e.getMessage(), e);
+            }
+        }
+        removeByIds(fileIds);
     }
 }

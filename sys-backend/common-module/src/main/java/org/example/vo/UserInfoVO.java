@@ -21,7 +21,7 @@ public class UserInfoVO {
     
     private String phone;
     
-    private String avatar;
+    private Long avatar;
     
     private Integer gender;
     

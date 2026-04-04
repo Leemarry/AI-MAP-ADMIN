@@ -1,7 +1,13 @@
 package org.example.service;
 
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import org.example.dto.UserCreateRequest;
+import org.example.dto.UserPageRequest;
+import org.example.dto.UserUpdateRequest;
 import org.example.entity.Department;
 import org.example.entity.Role;
+import org.example.entity.User;
+import org.example.vo.UserDetailVO;
 import org.example.vo.UserInfoVO;
 import org.example.vo.UserSimpleVO;
 
@@ -98,4 +104,29 @@ public interface UserService {
      * @return 部门列表
      */
     List<Department> getUserDepartments(Long userId);
+    
+    /**
+     * 分页查询用户列表
+     */
+    Page<UserDetailVO> pageUsers(UserPageRequest request);
+    
+    /**
+     * 创建用户
+     */
+    User createUser(UserCreateRequest request);
+    
+    /**
+     * 更新用户
+     */
+    void updateUser(Long userId, UserUpdateRequest request);
+    
+    /**
+     * 删除用户
+     */
+    void deleteUser(Long userId);
+    
+    /**
+     * 获取用户详情（包含头像URL）
+     */
+    UserDetailVO getUserDetailById(Long userId);
 }

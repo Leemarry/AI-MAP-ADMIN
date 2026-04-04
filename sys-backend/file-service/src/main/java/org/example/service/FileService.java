@@ -3,6 +3,8 @@ package org.example.service;
 import com.baomidou.mybatisplus.extension.service.IService;
 import org.example.entity.File;
 
+import java.util.List;
+
 /**
  * 文件服务接口
  * 继承 MyBatis-Plus 的 IService，提供基础 CRUD 功能
@@ -29,4 +31,19 @@ public interface FileService extends IService<File> {
      * - 节省存储空间和上传时间
      */
     File getByMd5(String md5);
+    
+    /**
+     * 批量根据文件 ID 列表查询文件
+     * 
+     * @param fileIds 文件 ID 列表
+     * @return 文件列表
+     */
+    List<File> getFilesByIds(List<Long> fileIds);
+    
+    /**
+     * 批量删除文件
+     * 
+     * @param fileIds 文件 ID 列表
+     */
+    void deleteFilesByIds(List<Long> fileIds);
 }

@@ -41,7 +41,7 @@ export function createSSOGuard(config = {}) {
   const {
     ssoLoginUrl,
     appLoginUrl = '/sso/auth/verifyTicket',
-    tokenKey = 'BUSINESS_TOKEN'
+    tokenKey = import.meta.env.VITE_USER_TOKEN_KEY
   } = config
 
   return async (to, from) => {

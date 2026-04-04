@@ -1,108 +1,128 @@
 <template>
   <div class="users-view">
-    <ListFilter
-      v-model="filterValues"
-      :filter-config="filterConfig"
-      @search="handleSearch"
-      @reset="handleReset"
-    />
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">用户管理</span>
-          <el-button type="primary" @click="$router.push('/users/add')">添加用户</el-button>
+    <el-config-provider :locale="zhCn">
+      <ListFilter
+        v-model="filterValues"
+        :filter-config="filterConfig"
+        @search="handleSearch"
+        @reset="handleReset"
+      />
+      <el-card>
+        <template #header>
+          <div class="card-header">
+            <span class="card-title">用户管理</span>
+            <el-button type="primary" @click="handleAdd">添加用户</el-button>
+          </div>
+        </template>
+        <el-table :data="tableData" style="width: 100%" v-loading="loading">
+          <el-table-column label="头像" width="80">
+            <template #default="{ row }">
+              <el-avatar v-if="row.avatarUrl || row._avatarUrl" :src="row.avatarUrl || row._avatarUrl" :size="40" />
+              <el-avatar v-else :size="40">
+                {{ row.nickname?.charAt(0) }}
+              </el-avatar>
+            </template>
+          </el-table-column>
+          <el-table-column prop="id" label="ID" width="80" />
+          <el-table-column prop="username" label="用户名" width="120" />
+          <el-table-column prop="nickname" label="昵称" width="120" />
+          <el-table-column prop="email" label="邮箱" />
+          <el-table-column prop="phone" label="手机号" width="130" />
+          <el-table-column label="性别" width="80">
+            <template #default="{ row }">
+              {{ getGenderText(row.gender) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="用户类型" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.userType === 1 ? 'danger' : 'primary'">
+                {{ getUserTypeText(row.userType) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="row.status === 1 ? 'success' : 'info'">
+                {{ getStatusText(row.status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="200">
+            <template #default="{ row }">
+              <el-button size="small" type="primary" @click="handleEdit(row)">编辑</el-button>
+              <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <div class="pagination-wrapper">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+          />
         </div>
-      </template>
-      <el-table :data="paginatedUsers" style="width: 100%">
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="name" label="姓名" width="120" />
-        <el-table-column prop="email" label="邮箱" />
-        <el-table-column prop="role" label="角色" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.role === 'admin' ? 'danger' : 'primary'">
-              {{ row.role }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'active' ? 'success' : 'info'">
-              {{ row.status === 'active' ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200">
-          <template #default="{ row }">
-            <el-button size="small">编辑</el-button>
-            <el-button size="small" type="danger">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-      <div class="pagination-wrapper">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="filteredUsers.length"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handleCurrentChange"
-        />
-      </div>
-    </el-card>
+      </el-card>
+
+      <UserForm
+        v-model:visible="formVisible"
+        :user-id="editingUserId"
+        @success="fetchUsers"
+      />
+    </el-config-provider>
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, onMounted } from 'vue'
+import { ElMessage, ElMessageBox, ElConfigProvider } from 'element-plus'
+import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ListFilter from '../components/ListFilter.vue'
+import UserForm from '../components/UserForm.vue'
+import { userApi } from '../api/user'
+import { fileApi } from '../api/file'
 
-const users = ref([
-  { id: 1, name: '张三', email: 'zhangsan@example.com', role: 'admin', status: 'active' },
-  { id: 2, name: '李四', email: 'lisi@example.com', role: 'user', status: 'active' },
-  { id: 3, name: '王五', email: 'wangwu@example.com', role: 'user', status: 'inactive' },
-  { id: 4, name: '赵六', email: 'zhaoliu@example.com', role: 'user', status: 'active' },
-  { id: 5, name: '钱七', email: 'qianqi@example.com', role: 'user', status: 'active' },
-  { id: 6, name: '孙八', email: 'sunba@example.com', role: 'user', status: 'active' },
-  { id: 7, name: '周九', email: 'zhoujiu@example.com', role: 'user', status: 'inactive' },
-  { id: 8, name: '吴十', email: 'wushi@example.com', role: 'user', status: 'active' },
-  { id: 9, name: '郑十一', email: 'zheng11@example.com', role: 'user', status: 'active' },
-  { id: 10, name: '王十二', email: 'wang12@example.com', role: 'user', status: 'active' },
-  { id: 11, name: '李十三', email: 'li13@example.com', role: 'user', status: 'active' },
-  { id: 12, name: '张十四', email: 'zhang14@example.com', role: 'user', status: 'inactive' },
-  { id: 13, name: '刘十五', email: 'liu15@example.com', role: 'user', status: 'active' },
-  { id: 14, name: '陈十六', email: 'chen16@example.com', role: 'user', status: 'active' },
-  { id: 15, name: '杨十七', email: 'yang17@example.com', role: 'user', status: 'active' }
-])
+const currentPage = ref(1)
+const pageSize = ref(10)
+const total = ref(0)
+const tableData = ref([])
+const loading = ref(false)
+const formVisible = ref(false)
+const editingUserId = ref(null)
 
 const filterValues = ref({
-  name: '',
-  email: '',
-  role: '',
-  status: ''
+  username: '',
+  nickname: '',
+  gender: '',
+  status: '',
+  userType: ''
 })
 
 const filterConfig = ref([
   {
-    key: 'name',
-    label: '姓名',
+    key: 'username',
+    label: '用户名',
     type: 'input',
-    placeholder: '请输入姓名'
+    placeholder: '请输入用户名'
   },
   {
-    key: 'email',
-    label: '邮箱',
+    key: 'nickname',
+    label: '昵称',
     type: 'input',
-    placeholder: '请输入邮箱'
+    placeholder: '请输入昵称'
   },
   {
-    key: 'role',
-    label: '角色',
+    key: 'gender',
+    label: '性别',
     type: 'select',
     options: [
       { label: '全部', value: '' },
-      { label: '管理员', value: 'admin' },
-      { label: '普通用户', value: 'user' }
+      { label: '男', value: 1 },
+      { label: '女', value: 2 },
+      { label: '未知', value: 0 }
     ]
   },
   {
@@ -111,49 +131,130 @@ const filterConfig = ref([
     type: 'select',
     options: [
       { label: '全部', value: '' },
-      { label: '启用', value: 'active' },
-      { label: '禁用', value: 'inactive' }
+      { label: '正常', value: 1 },
+      { label: '禁用', value: 0 }
+    ]
+  },
+  {
+    key: 'userType',
+    label: '用户类型',
+    type: 'select',
+    options: [
+      { label: '全部', value: '' },
+      { label: '管理员', value: 1 },
+      { label: '普通用户', value: 2 }
     ]
   }
 ])
 
-const currentPage = ref(1)
-const pageSize = ref(10)
 
-const filteredUsers = computed(() => {
-  return users.value.filter((user) => {
-    const matchName = !filterValues.value.name || user.name.includes(filterValues.value.name)
-    const matchEmail = !filterValues.value.email || user.email.includes(filterValues.value.email)
-    const matchRole = !filterValues.value.role || user.role === filterValues.value.role
-    const matchStatus = !filterValues.value.status || user.status === filterValues.value.status
-    return matchName && matchEmail && matchRole && matchStatus
-  })
-})
 
-const paginatedUsers = computed(() => {
-  const start = (currentPage.value - 1) * pageSize.value
-  const end = start + pageSize.value
-  return filteredUsers.value.slice(start, end)
-})
+const getGenderText = (gender) => {
+  const map = { 0: '未知', 1: '男', 2: '女' }
+  return map[gender] || '未知'
+}
+
+const getUserTypeText = (userType) => {
+  const map = { 1: '管理员', 2: '普通用户' }
+  return map[userType] || '未知'
+}
+
+const getStatusText = (status) => {
+  const map = { 0: '禁用', 1: '正常' }
+  return map[status] || '未知'
+}
+
+const fetchUsers = async () => {
+  loading.value = true
+  try {
+    const params = {
+      page: currentPage.value,
+      size: pageSize.value,
+      ...filterValues.value
+    }
+    const res = await userApi.getPage(params)
+    tableData.value = res.data.records || res.data.list || []
+    total.value = res.data.total || 0
+
+    // 批量加载头像 URL
+    for (const user of tableData.value) {
+      if (user.avatar && !user.avatarUrl) {
+        try {
+          const avatarRes = await fileApi.getPreview(user.avatar)
+          user._avatarUrl = avatarRes.data || avatarRes
+        } catch (e) {
+          console.error('获取头像失败:', e)
+        }
+      }
+    }
+  } catch (e) {
+    console.log(e);
+    
+    ElMessage.error('获取用户列表失败')
+  } finally {
+    loading.value = false
+  }
+}
 
 const handleSearch = (filters) => {
-  console.log('查询筛选条件:', filters)
+  Object.assign(filterValues.value, filters)
   currentPage.value = 1
+  fetchUsers()
 }
 
 const handleReset = () => {
-  console.log('重置筛选')
+  filterValues.value = {
+    username: '',
+    nickname: '',
+    gender: '',
+    status: '',
+    userType: ''
+  }
   currentPage.value = 1
+  fetchUsers()
 }
 
 const handleSizeChange = (val) => {
   pageSize.value = val
   currentPage.value = 1
+  fetchUsers()
 }
 
 const handleCurrentChange = (val) => {
   currentPage.value = val
+  fetchUsers()
 }
+
+const handleAdd = () => {
+  editingUserId.value = null
+  formVisible.value = true
+}
+
+const handleEdit = (row) => {
+  editingUserId.value = row.id
+  formVisible.value = true
+}
+
+const handleDelete = async (row) => {
+  try {
+    await ElMessageBox.confirm(`确定要删除用户「${row.nickname || row.username}」吗?`, '提示', {
+      confirmButtonText: '确定',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+    await userApi.delete(row.id)
+    ElMessage.success('删除成功')
+    fetchUsers()
+  } catch (e) {
+    if (e !== 'cancel') {
+      ElMessage.error(e.response?.data?.message || '删除失败')
+    }
+  }
+}
+
+onMounted(() => {
+  fetchUsers()
+})
 </script>
 
 <style scoped>
