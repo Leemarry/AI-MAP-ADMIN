@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "amap-maps": {
+      "command": "cmd",
+      "args": ["/c", "npx", "-y", "@amap/amap-maps-mcp-server"],
+      "env": {
+        "AMAP_MAPS_API_KEY": "268874d8f397a4c2c652434f734ad4e1"
+      }
+    }
+  }
+}
