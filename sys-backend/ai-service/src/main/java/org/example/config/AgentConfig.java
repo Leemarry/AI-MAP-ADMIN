@@ -1,6 +1,7 @@
 package org.example.config;
 
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
+import com.alibaba.cloud.ai.graph.agent.hook.Hook;
 import com.alibaba.cloud.ai.graph.agent.hook.skills.SkillsAgentHook;
 import com.alibaba.cloud.ai.graph.checkpoint.savers.redis.RedisSaver;
 import com.alibaba.cloud.ai.graph.skills.registry.SkillRegistry;
@@ -26,8 +27,6 @@ public class AgentConfig {
     @Bean(name = "myAgent")
     public ReactAgent myAgent(@Qualifier("qwenChatModel") ChatModel chatModel , ToolCallbackProvider toolCallbackProvider) {
 
-
-
         SkillRegistry skillRegistry = ClasspathSkillRegistry.builder()
                 .classpathPath("skills")
                 .build();
@@ -42,6 +41,10 @@ public class AgentConfig {
                 .redisson(redissonClient)
                 .build();
 
+        List<Hook> hooks = new ArrayList<>();
+        hooks.add(skillsHook);
+        hooks.add(memoryTrimmingHook);
+
         return ReactAgent.builder()
                 .name("map_agent")
                 .model(chatModel)
@@ -52,7 +55,7 @@ public class AgentConfig {
                         "3. 行程规划：制定完整的旅行或出行计划\n" +
                         "请根据用户需求选择合适的技能来回答问题。")
                 .tools(toolCallbackProvider.getToolCallbacks())
-                .hooks(List.of(skillsHook, memoryTrimmingHook))
+                .hooks(hooks)
                 .saver(redisSaver)
                 .build();
     }
@@ -75,6 +78,10 @@ public class AgentConfig {
                 .redisson(redissonClient)
                 .build();
 
+        List<Hook> hooks = new ArrayList<>();
+        hooks.add(skillsHook);
+        hooks.add(memoryTrimmingHook);
+
         return ReactAgent.builder()
                 .name("map_agent")
                 .model(chatModel)
@@ -85,10 +92,8 @@ public class AgentConfig {
                         "2. 路径规划：支持驾车、步行、公交等多种出行方式\n" +
                         "3. 行程规划：制定完整的旅行或出行计划\n" +
                         "请根据用户需求选择合适的技能来回答问题。")
-                .hooks(List.of(skillsHook, memoryTrimmingHook))
+                .hooks(hooks)
                 .saver(redisSaver)
                 .build();
     }
-
-
 }

@@ -80,10 +80,10 @@
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox, ElConfigProvider } from 'element-plus'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
-import ListFilter from '../components/ListFilter.vue'
-import UserForm from '../components/UserForm.vue'
-import { userApi } from '../api/user'
-import { fileApi } from '../api/file'
+import ListFilter from '@admin/components/ListFilter.vue'
+import UserForm from '@admin/components/UserForm.vue'
+import { userApi } from '@admin/api/user'
+import { fileApi } from '@admin/api/file'
 
 const currentPage = ref(1)
 const pageSize = ref(10)

@@ -48,10 +48,14 @@
           <el-menu-item index="/editor">代码编辑器</el-menu-item>
           <el-menu-item index="/analysis">数据分析</el-menu-item>
         </el-sub-menu>
-        <el-menu-item index="/settings">
-          <el-icon><Setting /></el-icon>
-          <template #title>系统设置</template>
-        </el-menu-item>
+        <el-sub-menu index="settings">
+          <template #title>
+            <el-icon><Setting /></el-icon>
+            <span>系统设置</span>
+          </template>
+          <el-menu-item index="/settings">基本设置</el-menu-item>
+          <el-menu-item index="/database-table">数据库表管理</el-menu-item>
+        </el-sub-menu>
       </el-menu>
     </el-aside>
     <el-container class="main-container">

@@ -13,11 +13,19 @@ export default defineConfig({
     open: '/index.html',
     proxy: {
       '/sso': {
-        target: 'http://localhost:9900',
+        target: 'http://localhost:7700',
         changeOrigin: true
       },
       '/file': {
-        target: 'http://localhost:9900',
+        target: 'http://localhost:7700',
+        changeOrigin: true
+      },
+      '/sys': {
+        target: 'http://localhost:7700',
+        changeOrigin: true
+      },
+      '/ai': {
+        target: 'http://localhost:7799',
         changeOrigin: true
       }
     }

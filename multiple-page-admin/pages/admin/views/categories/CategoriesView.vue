@@ -41,7 +41,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import ListFilter from '../components/ListFilter.vue'
+import ListFilter from '@admin/components/ListFilter.vue'
 
 const categories = ref([
   { id: 1, name: '技术', count: 45 },

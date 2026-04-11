@@ -1,12 +1,13 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import DashboardView from '../views/DashboardView.vue'
-import UsersView from '../views/UsersView.vue'
-import AddUserView from '../views/AddUserView.vue'
-import ArticlesView from '../views/ArticlesView.vue'
-import CategoriesView from '../views/CategoriesView.vue'
-import EditorView from '../views/EditorView.vue'
-import AnalysisView from '../views/AnalysisView.vue'
-import SettingsView from '../views/SettingsView.vue'
+import DashboardView from '@admin/views/dashboard/DashboardView.vue'
+import UsersView from '@admin/views/users/UsersView.vue'
+import AddUserView from '@admin/views/users/AddUserView.vue'
+import ArticlesView from '@admin/views/articles/ArticlesView.vue'
+import CategoriesView from '@admin/views/categories/CategoriesView.vue'
+import EditorView from '@admin/views/editor/EditorView.vue'
+import AnalysisView from '@admin/views/analysis/AnalysisView.vue'
+import SettingsView from '@admin/views/settings/SettingsView.vue'
+import DatabaseTableView from '@admin/views/settings/databaseTable/DatabaseTableView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -50,6 +51,11 @@ const router = createRouter({
       path: '/settings',
       name: 'settings',
       component: SettingsView
+    },
+    {
+      path: '/database-table',
+      name: 'databaseTable',
+      component: DatabaseTableView
     }
   ]
 })

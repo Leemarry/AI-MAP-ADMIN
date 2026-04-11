@@ -2,7 +2,7 @@
 # 服务器配置
 # ###########################################################
 server:
-  port: 8082
+  port:  7799
   servlet:
     context-path: /ai
 
@@ -21,19 +21,95 @@ spring:
       config:
         server-addr: localhost:8848
         file-extension: yml
+  # Redis 配置
   data:
     redis:
       host: localhost
       port: 6379
-      password: 
-      database: 0
+      password:
+      database: 7
       timeout: 3000ms
-      lettuce:
-        pool:
-          max-active: 8
-          max-wait: -1ms
-          max-idle: 8
-          min-idle: 0
+
+  # ======================
+  # 关键：关闭 Spring AI 自带的自动配置
+  # ======================
+
+  autoconfigure:
+    exclude:
+      #      - org.springframework.ai.openai.autoconfigure.OpenAiChatAutoConfiguration
+      #      - org.springframework.ai.openai.autoconfigure.OpenAiAutoConfiguration
+      - com.alibaba.cloud.ai.autoconfigure.dashscope.DashScopeChatAutoConfiguration
+  # AI 相关配置
+  # ==============================
+  # Spring AI 官方 OpenAI 标准格式
+  # 对接 火山方舟（兼容 OpenAI 协议）
+  # ==============================
+  ai:
+    openai:
+      # 全局公用：火山方舟 API Key
+      api-key: d45fba23-776a-48e5-9a7d-3aed4a9f0d04
+      # 全局公用：火山方舟 OpenAI 兼容地址
+      base-url: https://ark.cn-beijing.volces.com/api/coding/v3
+      # ====================
+      # 多模型配置（官方标准格式）
+      # ====================
+      chat:
+        options:
+          temperature: 0.7
+          max-tokens: 8192
+        # 多模型定义（Spring AI 官方支持的多模型格式）
+        model-mapping:
+          doubao: Doubao-Seed-2.0-pro
+          kimi: kimi-k2.5
+
+    #  阿里云百炼（DashScope）配置
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY:sk-58f109fa45464ae0b8d67d09925e3492} # 优先读环境变量，无则用默认值
+    # ==== MCP 客户端 最终整合配置 ====
+    mcp:
+      client:
+#        type: async                     # 客户端类型：异步（非阻塞）
+        request-timeout: 10s            # 请求超时时间：10秒
+        toolcallback:
+          enabled: true                 # 启用 MCP 工具回调（Spring AI 标准格式）
+
+#        # SSE 长连接：连接到 MCP 服务端（8014端口）
+#        sse:
+#          connections:
+#            mcp-server1:
+#              url: http://localhost:8014  # MCP 服务端地址
+
+        # stdio 配置：指定服务配置文件路径（与 SSE 兼容，不冲突）
+        stdio:
+          servers-configuration: classpath:/mcp-servers-config5.json
+
+  # ====SpringAIAlibaba Config====
+  #  火山方舟配置 API Key:d45fba23-776a-48e5-9a7d-3aed4a9f0d04 model:Doubao-Seed-2.0-pro和kimi-k2.5  BaseURL：https://ark.cn-beijing.volces.com/api/coding/v3（兼容OpenAI 协议） 或 https://ark.cn-beijing.volces.com/api/coding（兼容 Anthropic 接口协议），更多指南详见快速配置
+
+# 火山引擎模型1：Doubao-Seed-2.0-pro（北京地域）
+volcengine:
+  model1:
+    base-url: https://ark.cn-beijing.volces.com/api/coding/v3
+    api-key: d45fba23-776a-48e5-9a7d-3aed4a9f0d04
+    completions-path: /chat/completions
+    model-name: Doubao-Seed-2.0-pro
+
+  # 火山引擎模型2：kimi-k2.5（北京地域）
+  model2:
+    base-url: https://ark.cn-beijing.volces.com/api/coding/v3
+    api-key: d45fba23-776a-48e5-9a7d-3aed4a9f0d04
+    completions-path: /chat/completions
+    model-name: kimi-k2.5
+
+  # 可选：公共聊天参数
+  chat:
+    temperature: 0.7
+    max-tokens: 8192
+
+# 依赖传递问题 ：网关服务依赖了 common-module ，而 common-module 中包含了 MyBatis-Plus 依赖
+# 禁用数据源自动配置 (自动配置触发 ： MyBatis-Plus 会触发Spring Boot的数据源自动配置机制)
+spring.autoconfigure.exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+
 
 # ###########################################################
 # 日志配置

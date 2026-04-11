@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { ElMessage } from 'element-plus'
 
 const service = axios.create({
   baseURL: '/sso',
@@ -24,6 +25,16 @@ service.interceptors.response.use(
     return response.data
   },
   error => {
+    console.error(error, error.response, error.response?.data?.message)
+    const errorMsg = error.response?.data?.message || '请求失败，请稍后重试'
+    ElMessage.error(errorMsg)
+    if (error.response?.status === 401) {
+      localStorage.removeItem('BUSINESS_TOKEN')
+      const redirectUrl = error.response?.headers?.['x-redirect-url']
+      if (redirectUrl) {
+        window.location.href = redirectUrl
+      }
+    }
     return Promise.reject(error)
   }
 )

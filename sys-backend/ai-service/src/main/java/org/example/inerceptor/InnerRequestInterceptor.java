@@ -11,18 +11,9 @@ import java.util.List;
 
 public class InnerRequestInterceptor implements HandlerInterceptor {
 
+    // ✅【关键】这里补上了白名单 path 含有 /ai/sql 的请求 直接 放行
     private static final List<String> whiteList = Arrays.asList(
-            "/sso/auth/login",
-            "/sso/auth/verify",
-            "/sso/auth/verifyTicket",
-            "/sso/auth/getTicket",
-            "/sso/auth/register",
-            "/doc.html",
-            "/swagger-ui",
-            "/swagger-resources",
-            "/v3/api-docs",
-            "/webjars",
-            "/favicon.ico"
+            "/ai/sql"
     );
 
     @Override

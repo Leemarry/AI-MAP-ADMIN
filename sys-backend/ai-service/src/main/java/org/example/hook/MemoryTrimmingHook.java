@@ -18,7 +18,7 @@ import java.util.List;
  * - 保留最后消息
  * - 中间的旧消息全部丢掉
  * - 最多保留 5 条消息
- * 
+ *
  * 参考官方文档：https://java2ai.com/docs/frameworks/agent-framework/tutorials/memory
  */
 @HookPositions({HookPosition.BEFORE_MODEL, HookPosition.AFTER_MODEL})

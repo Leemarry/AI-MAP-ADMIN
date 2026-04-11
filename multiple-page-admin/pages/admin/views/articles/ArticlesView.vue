@@ -49,7 +49,7 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import ListFilter from '../components/ListFilter.vue'
+import ListFilter from '@admin/components/ListFilter.vue'
 
 const articles = ref([
   { id: 1, title: 'Vue 3 入门指南', author: '张三', category: '技术', status: 'published' },

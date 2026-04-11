@@ -17,6 +17,7 @@
         <module>auth-service</module>
         <module>gateway-service</module>
         <module>file-service</module>
+        <module>ai-mcp-service</module>
     </modules>
 
     <properties>
@@ -24,17 +25,19 @@
         <maven.compiler.target>21</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Spring Boot 版本 -->
-        <spring-boot.version>3.0.0</spring-boot.version>
+        <spring-boot.version>3.3.0</spring-boot.version>
        <!-- Spring Cloud 版本 -->
-        <spring-cloud.version>2022.0.0</spring-cloud.version>
+        <spring-cloud.version>2023.0.3</spring-cloud.version>
         <!-- Spring Cloud Alibaba 版本 -->
-        <spring-cloud-alibaba.version>2022.0.0.0-RC1</spring-cloud-alibaba.version>
+        <spring-cloud-alibaba.version>2023.0.1.0</spring-cloud-alibaba.version>
         <!-- Spring AI 版本 -->
         <spring-ai.version>1.1.2</spring-ai.version>
         <!-- Spring AI Alibaba 版本（修复命名规范） -->
         <spring-ai-alibaba.version>1.1.2.0</spring-ai-alibaba.version>
         <!-- Hutool 版本 -->
         <hutool.version>5.8.22</hutool.version>
+        <!-- Redis -->
+        <redission.version>3.22.0</redission.version>
     </properties>
 
 
@@ -125,26 +128,7 @@
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <version>${spring-boot.version}</version>
                 </plugin>
-                <plugin>
-                    <groupId>org.apache.maven.plugins</groupId>
-                    <artifactId>maven-compiler-plugin</artifactId>
-                    <version>3.12.1</version>
-                    <configuration>
-                        <source>${maven.compiler.source}</source>
-                        <target>${maven.compiler.target}</target>
-                        <encoding>${project.build.sourceEncoding}</encoding>
-                        <compilerArgs>
-                            <arg>-parameters</arg>
-                        </compilerArgs>
-                    </configuration>
-                </plugin>
             </plugins>
         </pluginManagement>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-            </plugin>
-        </plugins>
     </build>
 </project>

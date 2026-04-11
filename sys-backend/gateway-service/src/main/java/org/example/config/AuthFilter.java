@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.common.Result;
 import org.example.utils.LogUtils;
 import org.example.vo.VerifyResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -22,6 +23,9 @@ import java.util.List;
 @Component
 public class AuthFilter implements GlobalFilter, Ordered {
     private final AuthServiceClient authServiceClient;
+
+    @Value("${config.redirecturl}")
+    private String redirectUrl;
 
     public AuthFilter(AuthServiceClient authServiceClient) {
         this.authServiceClient = authServiceClient;
@@ -105,28 +109,6 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     return unauthorized(exchange, "认证服务异常，请稍后重试");
                 });
 
-//        try {
-//           // 远程调用认证服务校验 Token
-//            Result<VerifyResponse> result = authFeignClient.verify(token);
-//
-//            // 校验失败
-//            if (result == null || !result.isSuccess() || result.getData() == null || !result.getData().getValid()) {
-//                return unauthorized(exchange, "Token已过期或无效");
-//            }
-//
-//            // 校验通过，把用户信息放入请求头传给下游服务
-//            VerifyResponse verifyResponse = result.getData();
-//            ServerHttpRequest modifiedRequest = request.mutate()
-//                    .header("user-id", String.valueOf(verifyResponse.getUserId()))
-//                    .header("username", verifyResponse.getUsername())
-//                    .build();
-//
-//            return chain.filter(exchange.mutate().request(modifiedRequest).build());
-//
-//        } catch (Exception e) {
-//            LogUtils.error(AuthFilter.class, "认证服务异常", e);
-//            return unauthorized(exchange, "认证服务异常");
-//        }
     }
 
 
@@ -148,8 +130,14 @@ public class AuthFilter implements GlobalFilter, Ordered {
      */
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
         ServerHttpResponse response = exchange.getResponse();
+        ServerHttpRequest request = exchange.getRequest();
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
         response.getHeaders().add("Content-Type", "application/json;charset=UTF-8");
+
+        // 拼接重定向URL，包含原始请求路径
+        String originalPath = request.getURI().getPath();
+        String fullRedirectUrl = redirectUrl + "?redirect=" + encodeURL(originalPath);
+        response.getHeaders().add("X-Redirect-Url", fullRedirectUrl);
 
         Result<Void> result = Result.error(message);
         ObjectMapper objectMapper = new ObjectMapper();
@@ -163,6 +151,14 @@ public class AuthFilter implements GlobalFilter, Ordered {
             byte[] bytes = errorJson.getBytes(StandardCharsets.UTF_8);
             DataBuffer buffer = response.bufferFactory().wrap(bytes);
             return response.writeWith(Mono.just(buffer));
+        }
+    }
+
+    private String encodeURL(String path) {
+        try {
+            return java.net.URLEncoder.encode(path, StandardCharsets.UTF_8.toString());
+        } catch (Exception e) {
+            return path;
         }
     }
 
