@@ -1,4 +1,4 @@
-package org.example;
+package org.example.test;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import org.example.tool.BaiduBaikeTool;

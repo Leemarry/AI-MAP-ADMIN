@@ -5,6 +5,10 @@ server:
   port:  7799
   servlet:
     context-path: /ai
+    encoding:
+      enabled: true
+      force: true
+      charset: UTF-8
 
 # ###########################################################
 # Spring 核心配置

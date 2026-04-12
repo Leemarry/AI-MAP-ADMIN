@@ -17,7 +17,6 @@
         <module>auth-service</module>
         <module>gateway-service</module>
         <module>file-service</module>
-        <module>ai-mcp-service</module>
     </modules>
 
     <properties>
