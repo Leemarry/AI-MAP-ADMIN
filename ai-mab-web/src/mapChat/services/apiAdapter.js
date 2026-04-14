@@ -1,10 +1,11 @@
 import { matchRule } from '../utils/ruleMatcher.js'
 
 const API_CONFIG = {
-  useMock: true,
+  useMock: false,
   baseUrl: '/api',
   endpoints: {
-    chat: '/chat'
+    chat: '/chat',
+    geojsonProcess: '/geojson/process'
   },
   timeout: 30000
 }
@@ -41,14 +42,20 @@ const realChatApi = async (message) => {
     headers: {
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify({ message })
+    body: JSON.stringify({ query: message })
   })
   
   if (!response.ok) {
     throw new Error(`API request failed: ${response.status}`)
   }
   
-  return await response.json()
+  const result = await response.json()
+  
+  if (!result || result.code !== 200) {
+    throw new Error(result?.message || 'API request failed')
+  }
+  
+  return result.data
 }
 
 export const sendChatMessage = async (message) => {
@@ -61,6 +68,28 @@ export const sendChatMessage = async (message) => {
   } else {
     return await realChatApi(message)
   }
+}
+
+export const processGeoJson = async (data, mode = 'process') => {
+  const response = await fetch(`${API_CONFIG.baseUrl}${API_CONFIG.endpoints.geojsonProcess}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ data, mode })
+  })
+  
+  if (!response.ok) {
+    throw new Error(`API request failed: ${response.status}`)
+  }
+  
+  const result = await response.json()
+  
+  if (!result || result.code !== 200) {
+    throw new Error(result?.message || 'API request failed')
+  }
+  
+  return result.data
 }
 
 export const chatService = {

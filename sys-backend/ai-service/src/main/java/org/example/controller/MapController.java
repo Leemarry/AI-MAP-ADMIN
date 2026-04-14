@@ -6,12 +6,19 @@ import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
 import com.alibaba.cloud.ai.graph.streaming.OutputType;
 import com.alibaba.cloud.ai.graph.streaming.StreamingOutput;
+import org.example.common.Result;
+import org.example.model.map.ChatMapRequest;
+import org.example.model.map.ChatMapResponse;
+import org.example.model.map.GeoJsonProcessRequest;
+import org.example.model.map.GeoJsonProcessResponse;
+import org.example.service.GeoJsonProcessService;
+import org.example.service.MapAgentService;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -26,12 +33,18 @@ public class MapController {
 
     private final ReactAgent gaodeMcpAgent;
     private final ChatClient doubaoChatClientMcp;
+    private final MapAgentService mapAgentService;
+    private final GeoJsonProcessService geoJsonProcessService;
 
 
     public MapController(@Qualifier("GaodeMcpAgent") ReactAgent gaodeMcpAgent,
-                         @Qualifier("doubaoChatClientMcp") ChatClient doubaoChatClientMcp) {
+                         @Qualifier("doubaoChatClientMcp") ChatClient doubaoChatClientMcp,
+                         MapAgentService mapAgentService,
+                         GeoJsonProcessService geoJsonProcessService) {
         this.gaodeMcpAgent = gaodeMcpAgent;
         this.doubaoChatClientMcp = doubaoChatClientMcp;
+        this.mapAgentService = mapAgentService;
+        this.geoJsonProcessService = geoJsonProcessService;
     }
 
     @GetMapping("/syncmcp")
@@ -59,36 +72,29 @@ public class MapController {
                 }
                 return "";
             });
-//            Flux<String> stream = gaodeMcpAgent.stream(message, runnableConfig)
-//                    .filter(nodeOutput -> {
-//                        boolean isMessage = nodeOutput instanceof com.alibaba.cloud.ai.graph.streaming.StreamingOutput;
-//                        if (!isMessage) {
-//
-//                        }
-//                        return isMessage;
-//                    })
-//                    .map(nodeOutput -> {
-//                        try {
-//                            com.alibaba.cloud.ai.graph.streaming.StreamingOutput<?> streamingOutput =
-//                                    (com.alibaba.cloud.ai.graph.streaming.StreamingOutput<?>) nodeOutput;
-//                            Object messageObj = streamingOutput.message();
-//                            if (messageObj instanceof AssistantMessage) {
-//                                return ((AssistantMessage) messageObj).getText();
-//                            } else if (messageObj instanceof String) {
-//                                return (String) messageObj;
-//                            }
-//                            return String.valueOf(messageObj);
-//                        } catch (Exception e) {
-//
-//                            return "";
-//                        }
-//                    })
-//                    .filter(text -> !text.isEmpty());
-//            return stream.map(data ->   data + "\n\n");
-
 
         } catch (GraphRunnerException e) {
             throw new RuntimeException("智能体执行失败: " + e.getMessage(), e);
+        }
+    }
+
+    @PostMapping("/chat")
+    public Result<ChatMapResponse> chat(@RequestBody ChatMapRequest request) {
+        try {
+            ChatMapResponse response = mapAgentService.processChat(request.getQuery());
+            return Result.success(response);
+        } catch (Exception e) {
+            return Result.error("处理失败: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/geojson/process")
+    public Result<GeoJsonProcessResponse> processGeoJson(@RequestBody GeoJsonProcessRequest request) {
+        try {
+            GeoJsonProcessResponse response = geoJsonProcessService.processGeoJson(request);
+            return Result.success(response);
+        } catch (Exception e) {
+            return Result.error("处理失败: " + e.getMessage());
         }
     }
 }

@@ -44,6 +44,7 @@
 <script setup>
 import { ref, nextTick, onMounted } from 'vue'
 import { CHAT_CONFIG, chatService } from '../index.js'
+import { processGeoJson } from '../services/apiAdapter.js'
 
 const emit = defineEmits(['mapActions'])
 
@@ -101,7 +102,7 @@ const sendMessage = async () => {
   }
 }
 
-const handleFileUpload = (event) => {
+const handleFileUpload = async (event) => {
   const file = event.target.files[0]
   if (!file) return
 
@@ -114,27 +115,203 @@ const handleFileUpload = (event) => {
 
   addMessage(`已上传文件：${file.name}`, 'user', 'text')
 
+  if (file.type.startsWith('image/')) {
+    const reader = new FileReader()
+    reader.onload = (e) => {
+      addMessage('图片已上传，已生成标注点', 'assistant', 'text')
+    }
+    reader.readAsDataURL(file)
+    fileInput.value.value = ''
+    return
+  }
+
   const reader = new FileReader()
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
-      if (file.type === 'application/json') {
-        const data = JSON.parse(e.target.result)
-        addMessage(`已加载 ${file.name}，数据解析成功`, 'assistant', 'text')
+      const rawData = e.target.result
+      const data = JSON.parse(rawData)
+      
+      if (isValidGeoJson(data)) {
+        const preview = generateGeoJsonPreview(data)
+        addMessage(`${preview}\n\n数据格式正确，是否要将其显示在地图上？`, 'assistant', 'text')
+        
+        const confirmed = await confirmAction()
+        if (confirmed) {
+          const actions = convertToMapActions(data)
+          emit('mapActions', actions)
+          addMessage('数据已成功添加到地图', 'assistant', 'text')
+        } else {
+          addMessage('已取消', 'assistant', 'text')
+        }
       } else {
-        addMessage('图片已上传，已生成标注点', 'assistant', 'text')
+        addMessage('数据格式异常，是否尝试进行数据纠正？', 'assistant', 'text')
+        
+        const confirmed = await confirmAction()
+        if (confirmed) {
+          try {
+            addMessage('正在使用 AI 纠正数据...', 'assistant', 'text')
+            const result = await processGeoJson(rawData, 'process')
+            
+            if (result.valid && result.processed) {
+              const preview = generateGeoJsonPreview(result.processed)
+              addMessage(`数据纠正成功！\n${preview}\n\n是否要将纠正后的数据显示在地图上？`, 'assistant', 'text')
+              
+              const confirmed2 = await confirmAction()
+              if (confirmed2) {
+                const actions = convertToMapActions(result.processed)
+                emit('mapActions', actions)
+              } else {
+                addMessage('已取消', 'assistant', 'text')
+              }
+            } else {
+              addMessage(`数据纠正失败：${result.message || '无法处理该数据'}`, 'assistant', 'text')
+            }
+          } catch (error) {
+            addMessage(`数据处理失败：${error.message}`, 'assistant', 'text')
+          }
+        } else {
+          addMessage('已取消', 'assistant', 'text')
+        }
       }
     } catch {
-      addMessage('文件解析失败，请检查格式是否正确', 'assistant', 'text')
+      addMessage('文件解析失败，数据格式异常，是否尝试进行数据纠正？', 'assistant', 'text')
+      
+      const confirmed = await confirmAction()
+      if (confirmed) {
+        const reader2 = new FileReader()
+        reader2.onload = async (e) => {
+          try {
+            addMessage('正在使用 AI 纠正数据...', 'assistant', 'text')
+            const result = await processGeoJson(e.target.result, 'process')
+            
+            if (result.valid && result.processed) {
+              const preview = generateGeoJsonPreview(result.processed)
+              addMessage(`数据纠正成功！\n${preview}\n\n是否要将纠正后的数据显示在地图上？`, 'assistant', 'text')
+              
+              const confirmed2 = await confirmAction()
+              if (confirmed2) {
+                const actions = convertToMapActions(result.processed)
+                emit('mapActions', actions)
+              } else {
+                addMessage('已取消', 'assistant', 'text')
+              }
+            } else {
+              addMessage(`数据纠正失败：${result.message || '无法处理该数据'}`, 'assistant', 'text')
+            }
+          } catch (error) {
+            addMessage(`数据处理失败：${error.message}`, 'assistant', 'text')
+          }
+        }
+        reader2.readAsText(file)
+      } else {
+        addMessage('已取消', 'assistant', 'text')
+      }
     }
   }
-
-  if (file.type.startsWith('image/')) {
-    reader.readAsDataURL(file)
-  } else {
-    reader.readAsText(file)
-  }
-
+  reader.readAsText(file)
   fileInput.value.value = ''
+}
+
+const isValidGeoJson = (data) => {
+  if (!data || typeof data !== 'object') return false
+  if (data.type) {
+    const validTypes = ['FeatureCollection', 'Feature', 'Point', 'LineString', 'Polygon', 'MultiPoint', 'MultiLineString', 'MultiPolygon', 'GeometryCollection']
+    if (validTypes.includes(data.type)) return true
+  }
+  return false
+}
+
+const generateGeoJsonPreview = (data) => {
+  if (data.type === 'FeatureCollection') {
+    const count = data.features ? data.features.length : 0
+    const types = {}
+    if (data.features) {
+      data.features.forEach(f => {
+        if (f.geometry && f.geometry.type) {
+          types[f.geometry.type] = (types[f.geometry.type] || 0) + 1
+        }
+      })
+    }
+    const typeStr = Object.entries(types).map(([t, c]) => `${t}: ${c}`).join(', ')
+    return `GeoJSON 数据\n- 类型：FeatureCollection\n- 要素数量：${count}\n- 几何类型：${typeStr || '未知'}`
+  } else if (data.type === 'Feature') {
+    return `GeoJSON 数据\n- 类型：Feature\n- 几何类型：${data.geometry?.type || '未知'}`
+  } else if (data.type) {
+    return `GeoJSON 数据\n- 类型：${data.type}`
+  }
+  return '数据格式无法识别'
+}
+
+const confirmAction = () => {
+  return new Promise((resolve) => {
+    const confirmed = window.confirm('确认操作？')
+    setTimeout(() => resolve(confirmed), 100)
+  })
+}
+
+const convertToMapActions = (geoJsonData) => {
+  const actions = []
+  
+  if (geoJsonData.type === 'FeatureCollection' && geoJsonData.features) {
+    geoJsonData.features.forEach((feature, index) => {
+      if (feature.geometry) {
+        const action = {
+          id: `upload_action_${Date.now()}_${index}`,
+          type: convertGeometryType(feature.geometry.type),
+          data: convertGeometryData(feature.geometry),
+          metadata: { animate: true, fitBounds: true }
+        }
+        actions.push(action)
+      }
+    })
+  } else if (geoJsonData.type === 'Feature' && geoJsonData.geometry) {
+    const action = {
+      id: `upload_action_${Date.now()}`,
+      type: convertGeometryType(geoJsonData.geometry.type),
+      data: convertGeometryData(geoJsonData.geometry),
+      metadata: { animate: true, fitBounds: true }
+    }
+    actions.push(action)
+  }
+  
+  return actions
+}
+
+const convertGeometryType = (type) => {
+  const typeMap = {
+    'Point': 'MARKER',
+    'LineString': 'POLYLINE',
+    'Polygon': 'POLYGON',
+    'MultiPoint': 'MARKER',
+    'MultiLineString': 'POLYLINE',
+    'MultiPolygon': 'POLYGON'
+  }
+  return typeMap[type] || 'MARKER'
+}
+
+const convertGeometryData = (geometry) => {
+  if (geometry.type === 'Point') {
+    return {
+      coordinates: geometry.coordinates,
+      markerType: 'icon',
+      color: '#2563eb',
+      size: 32
+    }
+  } else if (geometry.type === 'LineString') {
+    return {
+      coordinates: geometry.coordinates,
+      color: '#2563eb',
+      width: 4
+    }
+  } else if (geometry.type === 'Polygon') {
+    return {
+      coordinates: geometry.coordinates,
+      fillColor: 'rgba(37, 99, 235, 0.15)',
+      strokeColor: '#2563eb',
+      strokeWidth: 2
+    }
+  }
+  return {}
 }
 </script>
 

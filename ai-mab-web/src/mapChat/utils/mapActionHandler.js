@@ -217,8 +217,11 @@ function handlePolyline(action) {
 
   activeLayers.push({ id: layerId, type: 'line' })
 
-  if (fitBounds) {
-    currentMap.fitBounds(fitBounds, { padding: 80, duration: animate ? 800 : 0 })
+  if (fitBounds && coordinates && coordinates.length >= 2) {
+    const bounds = coordinates.reduce((b, coord) => {
+      return b.extend(coord)
+    }, new mapboxgl.LngLatBounds())
+    currentMap.fitBounds(bounds, { padding: 80, duration: animate ? 800 : 0 })
   }
 
   return layerId
@@ -276,8 +279,14 @@ function handlePolygon(action) {
 
   activeLayers.push({ id: layerId, type: 'fill' })
 
-  if (fitBounds) {
-    currentMap.fitBounds(fitBounds, { padding: 60, duration: animate ? 800 : 0 })
+  if (fitBounds && coordinates && coordinates.length >= 1) {
+    const flatCoords = coordinates.reduce((arr, ring) => arr.concat(ring), [])
+    if (flatCoords.length >= 4) {
+      const bounds = flatCoords.reduce((b, coord) => {
+        return b.extend(coord)
+      }, new mapboxgl.LngLatBounds())
+      currentMap.fitBounds(bounds, { padding: 60, duration: animate ? 800 : 0 })
+    }
   }
 
   return layerId
