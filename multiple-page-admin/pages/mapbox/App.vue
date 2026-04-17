@@ -24,6 +24,34 @@
           <el-icon><Picture /></el-icon>
           <template #title>AI 问图</template>
         </el-menu-item>
+        <el-sub-menu index="dataManagement">
+          <template #title>
+            <el-icon><Folder /></el-icon>
+            <span>数据管理</span>
+          </template>
+          <el-menu-item index="/data-annotation">
+            <el-icon><Edit /></el-icon>
+            <template #title>数据标注</template>
+          </el-menu-item>
+          <el-menu-item index="/data-management">
+            <el-icon><MapLocation /></el-icon>
+            <template #title>数据管理</template>
+          </el-menu-item>
+        </el-sub-menu>
+        <el-sub-menu index="routeManagement">
+          <template #title>
+            <el-icon><Compass /></el-icon>
+            <span>航线管理</span>
+          </template>
+          <el-menu-item index="/geojson-route">
+            <el-icon><Position /></el-icon>
+            <template #title>GeoJSON 航线</template>
+          </el-menu-item>
+          <el-menu-item index="/kmz-route">
+            <el-icon><Position /></el-icon>
+            <template #title>KMZ 航线</template>
+          </el-menu-item>
+        </el-sub-menu>
         <el-menu-item index="/markers">
           <el-icon><Location /></el-icon>
           <template #title>沙盒模拟</template>
@@ -61,7 +89,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
-import { Picture, Location, Document, Tools, Fold, Expand, Loading } from '@element-plus/icons-vue'
+import { Picture, Location, Document, Tools, Fold, Expand, Loading, MapLocation, Edit, Folder, Compass, Position } from '@element-plus/icons-vue'
 import { useAppStore } from '../../stores'
 
 const route = useRoute()

@@ -8,6 +8,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fortawesome/fontawesome-free": "^7.2.0",
     "@turf/turf": "^7.3.4",
     "axios": "^1.6.2",
     "codemirror": "^5.65.16",
@@ -16,6 +17,7 @@
     "marked": "^12.0.2",
     "pako": "^2.1.0",
     "pinia": "^2.3.0",
+    "uipro-cli": "^2.2.3",
     "vue": "^3.5.30",
     "vue-router": "^4.4.5"
   },

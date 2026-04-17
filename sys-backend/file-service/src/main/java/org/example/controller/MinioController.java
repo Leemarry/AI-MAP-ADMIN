@@ -19,6 +19,9 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 /**
  * MinIO 文件存储控制器
@@ -219,6 +222,29 @@ public class MinioController {
             return Result.success(url);
         } catch (Exception e) {
             return Result.error("获取预览链接失败: " + e.getMessage());
+        }
+    }
+
+    @PostMapping("/preview/batch")
+    public Result<Map<Long, String>> getPreviewUrls(@RequestBody List<Long> fileIds) {
+        try {
+            if (fileIds == null || fileIds.isEmpty()) {
+                return Result.success(Collections.emptyMap());
+            }
+
+            List<File> files = fileService.getFilesByIds(fileIds);
+            Map<Long, String> urlMap = new java.util.HashMap<>();
+
+            for (File file : files) {
+                if (file != null) {
+                    String url = minioStorageService.getPresignedUrl(file.getFilePath(), 3600);
+                    urlMap.put(file.getId(), url);
+                }
+            }
+
+            return Result.success(urlMap);
+        } catch (Exception e) {
+            return Result.error("批量获取预览链接失败: " + e.getMessage());
         }
     }
 

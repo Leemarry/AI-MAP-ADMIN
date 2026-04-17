@@ -48,6 +48,14 @@
           <el-menu-item index="/editor">代码编辑器</el-menu-item>
           <el-menu-item index="/analysis">数据分析</el-menu-item>
         </el-sub-menu>
+        <el-sub-menu index="media">
+          <template #title>
+            <el-icon><Picture /></el-icon>
+            <span>媒体管理</span>
+          </template>
+          <el-menu-item index="/media/video">视频管理</el-menu-item>
+          <el-menu-item index="/media/image">图片管理</el-menu-item>
+        </el-sub-menu>
         <el-sub-menu index="settings">
           <template #title>
             <el-icon><Setting /></el-icon>
@@ -92,7 +100,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { House, User, Document, Tools, Setting, Fold, Expand, Loading } from '@element-plus/icons-vue'
+import { House, User, Document, Tools, Setting, Fold, Expand, Loading, Picture, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useAppStore, useUserStore } from '../../stores'
 

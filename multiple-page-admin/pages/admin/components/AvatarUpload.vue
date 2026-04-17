@@ -25,6 +25,10 @@ const props = defineProps({
   modelValue: {
     type: [String, Number],
     default: ''
+  },
+  avatarUrl: {
+    type: String,
+    default: ''
   }
 })
 
@@ -33,15 +37,21 @@ const emit = defineEmits(['update:modelValue'])
 const imageUrl = ref('')
 const uploading = ref(false)
 
-watch(() => props.modelValue, async (newVal) => {
+watch(() => props.avatarUrl, (newVal) => {
   if (newVal) {
+    imageUrl.value = newVal
+  }
+}, { immediate: true })
+
+watch(() => props.modelValue, async (newVal) => {
+  if (newVal && !props.avatarUrl) {
     try {
       const res = await fileApi.getPreview(newVal)
       imageUrl.value = res.data || res
     } catch (e) {
       console.error('获取头像预览失败:', e)
     }
-  } else {
+  } else if (!newVal) {
     imageUrl.value = ''
   }
 }, { immediate: true })

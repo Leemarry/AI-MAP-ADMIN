@@ -17,7 +17,7 @@
         <el-table :data="tableData" style="width: 100%" v-loading="loading">
           <el-table-column label="头像" width="80">
             <template #default="{ row }">
-              <el-avatar v-if="row.avatarUrl || row._avatarUrl" :src="row.avatarUrl || row._avatarUrl" :size="40" />
+              <el-avatar v-if="row.avatarUrl" :src="row.avatarUrl" :size="40" />
               <el-avatar v-else :size="40">
                 {{ row.nickname?.charAt(0) }}
               </el-avatar>
@@ -83,7 +83,6 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ListFilter from '@admin/components/ListFilter.vue'
 import UserForm from '@admin/components/UserForm.vue'
 import { userApi } from '@admin/api/user'
-import { fileApi } from '@admin/api/file'
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -175,21 +174,7 @@ const fetchUsers = async () => {
     const res = await userApi.getPage(params)
     tableData.value = res.data.records || res.data.list || []
     total.value = res.data.total || 0
-
-    // 批量加载头像 URL
-    for (const user of tableData.value) {
-      if (user.avatar && !user.avatarUrl) {
-        try {
-          const avatarRes = await fileApi.getPreview(user.avatar)
-          user._avatarUrl = avatarRes.data || avatarRes
-        } catch (e) {
-          console.error('获取头像失败:', e)
-        }
-      }
-    }
   } catch (e) {
-    console.log(e);
-    
     ElMessage.error('获取用户列表失败')
   } finally {
     loading.value = false

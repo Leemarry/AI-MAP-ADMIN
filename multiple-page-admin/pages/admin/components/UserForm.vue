@@ -13,7 +13,7 @@
       label-width="100px"
     >
       <el-form-item label="头像" prop="avatar">
-        <AvatarUpload v-model="formData.avatar" />
+        <AvatarUpload v-model="formData.avatar" :avatar-url="formData.avatarUrl" />
       </el-form-item>
       <el-form-item label="用户名" prop="username">
         <el-input
@@ -94,7 +94,7 @@ const isEdit = computed(() => !!props.userId)
 const formRef = ref(null)
 const loading = ref(false)
 
-const formData = reactive({
+const defaultFormData = () => ({
   username: '',
   password: '',
   nickname: '',
@@ -103,8 +103,11 @@ const formData = reactive({
   gender: 0,
   userType: 2,
   status: 1,
-  avatar: ''
+  avatar: '',
+  avatarUrl: ''
 })
+
+const formData = reactive(defaultFormData())
 
 const formRules = {
   username: [
@@ -127,9 +130,13 @@ const formRules = {
   ]
 }
 
-watch(() => props.userId, async (newVal) => {
-  if (newVal) {
-    await loadUserDetail(newVal)
+watch(dialogVisible, async (visible) => {
+  if (visible) {
+    Object.assign(formData, defaultFormData())
+    formRef.value?.clearValidate()
+    if (props.userId) {
+      await loadUserDetail(props.userId)
+    }
   }
 })
 
@@ -142,24 +149,8 @@ const loadUserDetail = async (id) => {
   }
 }
 
-const resetForm = () => {
-  Object.assign(formData, {
-    username: '',
-    password: '',
-    nickname: '',
-    email: '',
-    phone: '',
-    gender: 0,
-    userType: 2,
-    status: 1,
-    avatar: ''
-  })
-  formRef.value?.clearValidate()
-}
-
 const handleClose = () => {
   dialogVisible.value = false
-  resetForm()
 }
 
 const handleSubmit = async () => {
@@ -168,11 +159,13 @@ const handleSubmit = async () => {
     if (valid) {
       loading.value = true
       try {
+        const submitData = { ...formData }
+        delete submitData.avatarUrl
         if (isEdit.value) {
-          await userApi.update(props.userId, formData)
+          await userApi.update(props.userId, submitData)
           ElMessage.success('更新成功')
         } else {
-          await userApi.create(formData)
+          await userApi.create(submitData)
           ElMessage.success('创建成功')
         }
         emit('success')

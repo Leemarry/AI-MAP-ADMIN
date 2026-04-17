@@ -6,6 +6,7 @@ import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 文件服务 Feign 客户端
@@ -19,7 +20,7 @@ import java.util.List;
  * - url: 文件服务地址，可通过配置文件 file-service.url 覆盖
  * - 默认地址: http://localhost:8802
  */
-@FeignClient(name = "file-service", url = "${file-service.url:http://localhost:8802}")
+@FeignClient(name = "file-service")
 public interface FileServiceClient {
 
     /**
@@ -63,4 +64,7 @@ public interface FileServiceClient {
      */
     @DeleteMapping("/file/minio/batch")
     Result<Void> deleteFilesByIds(@RequestBody List<Long> fileIds);
+
+    @PostMapping("/file/minio/preview/batch")
+    Result<Map<Long, String>> getPreviewUrls(@RequestBody List<Long> fileIds);
 }

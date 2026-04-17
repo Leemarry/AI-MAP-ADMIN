@@ -121,28 +121,24 @@ public class UserServiceImpl implements UserService {
                 .map(UserDetailVO::getAvatar)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
-        
+
         if (!CollectionUtils.isEmpty(avatarIds)) {
             try {
-                Result<List<File>> filesResult = fileServiceClient.getFilesByIds(avatarIds);
-                if (filesResult != null && filesResult.isSuccess() && filesResult.getData() != null) {
-                    Map<Long, File> fileMap = filesResult.getData().stream()
-                            .collect(Collectors.toMap(File::getId, f -> f));
-                    
-                    for (UserDetailVO vo : detailVOs) {
-                        if (vo.getAvatar() != null) {
-                            Long avatarId = vo.getAvatar();
-                            File file = fileMap.get(avatarId);
-                            if (file != null) {
-                                try {
-                                    Result<String> previewResult = fileServiceClient.getPreviewUrl(avatarId);
-                                    if (previewResult != null && previewResult.isSuccess()) {
-                                        vo.setAvatarUrl(previewResult.getData());
-                                    }
-                                } catch (Exception e) {
-                                    LogUtils.error(UserServiceImpl.class, "获取头像URL失败: " + e.getMessage());
-                                }
-                            }
+                Map<Long, String> previewUrlMap = new HashMap<>();
+                try {
+                    Result<Map<Long, String>> previewResult = fileServiceClient.getPreviewUrls(avatarIds);
+                    if (previewResult != null && previewResult.isSuccess() && previewResult.getData() != null) {
+                        previewUrlMap = previewResult.getData();
+                    }
+                } catch (Exception e) {
+                    LogUtils.error(UserServiceImpl.class, "批量获取头像URL失败: " + e.getMessage());
+                }
+
+                for (UserDetailVO vo : detailVOs) {
+                    if (vo.getAvatar() != null) {
+                        String avatarUrl = previewUrlMap.get(vo.getAvatar());
+                        if (avatarUrl != null) {
+                            vo.setAvatarUrl(avatarUrl);
                         }
                     }
                 }

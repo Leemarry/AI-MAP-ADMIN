@@ -8,6 +8,8 @@ import EditorView from '@admin/views/editor/EditorView.vue'
 import AnalysisView from '@admin/views/analysis/AnalysisView.vue'
 import SettingsView from '@admin/views/settings/SettingsView.vue'
 import DatabaseTableView from '@admin/views/settings/databaseTable/DatabaseTableView.vue'
+import VideoManageView from '@admin/views/media/video/VideoManageView.vue'
+import ImageManageView from '@admin/views/media/image/ImageManageView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -56,6 +58,16 @@ const router = createRouter({
       path: '/database-table',
       name: 'databaseTable',
       component: DatabaseTableView
+    },
+    {
+      path: '/media/video',
+      name: 'videoManage',
+      component: VideoManageView
+    },
+    {
+      path: '/media/image',
+      name: 'imageManage',
+      component: ImageManageView
     }
   ]
 })
