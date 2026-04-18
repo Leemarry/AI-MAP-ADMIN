@@ -1,7 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
-import HomeView from '../views/HomeView.vue'
-import FeaturesView from '../views/FeaturesView.vue'
-import DemoView from '../views/DemoView.vue'
+import HomeView from '../views/home/HomeView.vue'
+import FeaturesView from '../views/features/FeaturesView.vue'
+import ChatView from '../views/chat/ChatView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -19,7 +19,7 @@ const router = createRouter({
     {
       path: '/demo',
       name: 'demo',
-      component: DemoView
+      component: ChatView
     }
   ]
 })

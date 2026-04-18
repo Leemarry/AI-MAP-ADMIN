@@ -28,6 +28,7 @@ import java.util.List;
 public class MapAgentConfig {
 
     @Autowired
+    @Qualifier("redissonClient")
     private RedissonClient redissonClient;
 
     @Bean(name = "GaodeMcpAgent")

@@ -23,6 +23,7 @@ import java.util.List;
 public class AgentConfig {
 
     @Autowired
+    @Qualifier("redissonClient")
     private RedissonClient redissonClient;
 
     @Bean(name = "myAgent")

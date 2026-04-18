@@ -1,0 +1,239 @@
+import hljs from "highlight.js";
+import * as echarts from "echarts";
+import MarkdownIt from "markdown-it";
+import "highlight.js/styles/lightfair.css";
+import markdownItMathjax3 from "markdown-it-mathjax3";
+import markdownItContainer from "markdown-it-container";
+import markdownItClass from "markdown-it-class";
+
+    this.markDown = new MarkdownIt({
+      html: true,
+      linkify: true,
+      typographer: true,
+      highlight: function (str, lang) {
+        if (lang && hljs.getLanguage(lang)) {
+          try {
+            return (
+              '<pre class="language-code"><code>' +
+              hljs.highlight(lang, str, true).value +
+              "</code></pre>"
+            );
+          } catch (__) {}
+        }
+        return (
+          '<pre class="language-code"><code>' +
+          this.markDown.utils.escapeHtml(str) +
+          "</code></pre>"
+        );
+      },
+    });
+    this.markDown.use(markdownItClass, {
+      table: ["markdown-table"],
+      th: ["table-header"],
+      td: ["table-cell"],
+    });
+    this.markDown.use(markdownItMathjax3);
+    this.markDown.use(markdownItContainer, "echarts", {
+      render: (tokens, idx) => {
+        const m = tokens[idx].info.trim().match(/^echarts\s+(.*)$/);
+        if (m) {
+          if (tokens[idx].nesting === 1) {
+            try {
+              let data = m[1],
+                cloneData = JSON.parse(JSON.stringify(data)),
+                isEnd = false;
+              if (data.endsWith(":::")) {
+                data = data.slice(0, -3);
+                isEnd = true;
+              }
+              const chartId =
+                data.match(/"id"\s*:\s*"([^"]+)"/)?.[1] || Date.now();
+              let chartsElement = `<div style="text-align:center;">
+                  <img class="loading" style="width: 30px;" src="${loadingGif}" alt=""><br/><br/>
+                  <div>图表加载中</div>
+              </div>`;
+              try {
+                const parsedData = JSON.parse(data);
+                if (parsedData && parsedData.id && parsedData.option) {
+                  this.echartsData[parsedData.id] = parsedData;
+                  this.initOrUpdateChart(parsedData.id, isEnd);
+                }
+              } catch (jsonError) {
+                if (
+                  jsonError instanceof SyntaxError &&
+                  cloneData.endsWith(":::")
+                ) {
+                  chartsElement = `<div>图表数据异常！</div>`;
+                }
+              }
+              return `<div id="echarts_content_${chartId}" class="echarts-container">
+                  ${chartsElement}
+              </div>`;
+            } catch (error) {
+              return `<div><div class="error-message">图表处理失败</div></div>`;
+            }
+          } else {
+            return `</div>\n`;
+          }
+        }
+        return "";
+      },
+      validate: function (params) {
+        return params.trim().match(/^echarts\s+/);
+      },
+    });
+
+
+        initOrUpdateChart(chartId, isEnd) {
+      this.$nextTick(() => {
+        try {
+          const chartElement = document.getElementById(
+            "echarts_content_" + chartId
+          );
+          if (!chartElement) {
+            return;
+          }
+
+          const chartData = this.echartsData[chartId];
+          if (!chartData || !chartData.option) {
+            return;
+          }
+
+          let chartInstance = echarts.getInstanceByDom(chartElement);
+
+          if (!chartInstance) {
+            chartInstance = echarts.init(chartElement, null, {
+              renderer: "canvas",
+              width: "auto",
+              height: "auto",
+            });
+
+            chartInstance.setOption(
+              {
+                ...chartData.option,
+                animation: chartData.option.animation ?? false,
+              },
+              {
+                notMerge: true,
+                lazyUpdate: true,
+              }
+            );
+          } else {
+            chartData?.option &&
+              chartInstance.setOption(chartData.option, {
+                notMerge: false,
+                lazyUpdate: true,
+                silent: true,
+                animation: {
+                  duration: 300,
+                  easing: "cubicOut",
+                },
+              });
+          }
+
+          isEnd && this.renderedCharts.add(chartId);
+        } catch (error) {
+          console.error("渲染图表失败:", error);
+        }
+      });
+    },
+
+    renderMarkdown(text) {
+      return this.markDown.render(text);
+    },
+
+
+    // 样式  
+
+    
+  .markdown-body {
+    background-color: transparent !important;
+  }
+
+  .markdown-body table {
+    display: table;
+    width: 100%;
+    margin: 8px 0;
+    border-collapse: collapse;
+    border-spacing: 0;
+  }
+
+  .markdown-body table tr {
+    background-color: #ffffff;
+    border-top: 1px solid #c6cbd1;
+  }
+
+  .markdown-body table tr:nth-child(2n) {
+    background-color: #f6f8fa;
+  }
+
+  .markdown-body table th,
+  .markdown-body table td {
+    padding: 6px 13px;
+    border: 1px solid #dfe2e5;
+  }
+
+  .markdown-body table th {
+    font-weight: 600;
+    background-color: #f6f8fa;
+  }
+
+  pre {
+    background-color: #f6f8fa;
+    padding: 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+  }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier,
+      monospace;
+    font-size: 85%;
+    background-color: rgba(27, 31, 35, 0.05);
+    padding: 0.2em 0.4em;
+    border-radius: 3px;
+  }
+
+  .base-markdown-body::v-deep {
+    font-size: 14px;
+    background-color: #f7f9fb;
+    padding-top: 10px;
+
+    .loading {
+      width: 22px;
+      vertical-align: bottom;
+    }
+
+    .markdown-table {
+      border: 1px solid #c6c6d0 !important;
+      text-align: left;
+      border-spacing: 0px;
+
+      .table-header {
+        padding: 12px 16px;
+        background-color: #e5e7ed;
+        border-left: 1px solid #c6c6d0;
+      }
+
+      .table-cell {
+        background-color: inherit !important;
+        border-top: 1px solid #c6c6d0;
+        border-left: 1px solid #c6c6d0;
+        padding: 10px 16px;
+      }
+    }
+
+    .language-code {
+      width: 100%;
+      background-color: #f8f8f8;
+    }
+
+    .echarts-container {
+      width: 100%;
+      height: 300px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+}

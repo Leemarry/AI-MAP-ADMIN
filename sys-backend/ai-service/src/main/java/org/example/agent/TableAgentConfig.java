@@ -22,6 +22,7 @@ import java.util.List;
 public class TableAgentConfig {
 
     @Autowired
+    @Qualifier("redissonClient")
     private RedissonClient redissonClient;
 
     /**

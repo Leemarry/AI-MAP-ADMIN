@@ -25,7 +25,7 @@ spring:
       config:
         server-addr: localhost:8848
         file-extension: yml
-  # Redis 配置
+  # Redis 配置（默认，database 7，其他模块使用）
   data:
     redis:
       host: localhost
@@ -33,6 +33,14 @@ spring:
       password:
       database: 7
       timeout: 3000ms
+
+  # 聊天专用 Redis 配置（database 10）
+  chat-redis:
+    host: localhost
+    port: 6379
+    password:
+    database: 10
+    timeout: 3000ms
 
   # ======================
   # 关键：关闭 Spring AI 自带的自动配置

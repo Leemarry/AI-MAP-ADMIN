@@ -1,6 +1,5 @@
 package org.example.controller;
 
-
 import com.alibaba.cloud.ai.graph.RunnableConfig;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
@@ -30,17 +29,15 @@ import java.util.UUID;
 @RequestMapping("/map")
 public class MapController {
 
-
     private final ReactAgent gaodeMcpAgent;
     private final ChatClient doubaoChatClientMcp;
     private final MapAgentService mapAgentService;
     private final GeoJsonProcessService geoJsonProcessService;
 
-
     public MapController(@Qualifier("GaodeMcpAgent") ReactAgent gaodeMcpAgent,
-                         @Qualifier("doubaoChatClientMcp") ChatClient doubaoChatClientMcp,
-                         MapAgentService mapAgentService,
-                         GeoJsonProcessService geoJsonProcessService) {
+            @Qualifier("doubaoChatClientMcp") ChatClient doubaoChatClientMcp,
+            MapAgentService mapAgentService,
+            GeoJsonProcessService geoJsonProcessService) {
         this.gaodeMcpAgent = gaodeMcpAgent;
         this.doubaoChatClientMcp = doubaoChatClientMcp;
         this.mapAgentService = mapAgentService;
@@ -49,7 +46,7 @@ public class MapController {
 
     @GetMapping("/syncmcp")
     public Flux<String> sync(@RequestParam(value = "message", required = false, defaultValue = "北京天气") String message,
-                             @RequestParam(value = "threadId", required = false) String threadId) {
+            @RequestParam(value = "threadId", required = false) String threadId) {
         if (threadId == null || threadId.isBlank()) {
             threadId = UUID.randomUUID().toString();
         }
@@ -58,20 +55,18 @@ public class MapController {
                 .threadId(threadId)
                 .build();
 
-
-
         try {
-            return gaodeMcpAgent.stream(message).map(nodeOutput -> {
+            return gaodeMcpAgent.stream(message, runnableConfig).map(nodeOutput -> {
                 if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                     OutputType outputType = streamingOutput.getOutputType();
                     if (OutputType.AGENT_MODEL_STREAMING.equals(outputType)) {
                         Message outputMessage = streamingOutput.message();
-                        String text = streamingOutput.message().getText() ;
+                        String text = streamingOutput.message().getText();
                         return text == null ? "" : text;
                     }
                 }
                 return "";
-            });
+            });                                                                                                                                                                                                                                                                                                                                                 
 
         } catch (GraphRunnerException e) {
             throw new RuntimeException("智能体执行失败: " + e.getMessage(), e);
