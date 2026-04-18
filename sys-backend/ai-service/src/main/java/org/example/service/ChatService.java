@@ -20,11 +20,11 @@ public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
-    private final ReactAgent chatMcpAgent;
+    private final ReactAgent chatAgent;
 
     @Autowired
-    public ChatService(@Qualifier("ChatMcpAgent") ReactAgent chatMcpAgent) {
-        this.chatMcpAgent = chatMcpAgent;
+    public ChatService(@Qualifier("ChatAgent") ReactAgent chatAgent) {
+        this.chatAgent = chatAgent;
     }
 
     public Flux<String> streamChat(String message, String threadId) {
@@ -39,12 +39,13 @@ public class ChatService {
 
         try {
             log.info("开始流式聊天, message: {}, threadId: {}", message, threadId);
-            return chatMcpAgent.stream(message, runnableConfig).map(nodeOutput -> {
+            return chatAgent.stream(message, runnableConfig).map(nodeOutput -> {
                 if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                     OutputType outputType = streamingOutput.getOutputType();
                     if (OutputType.AGENT_MODEL_STREAMING.equals(outputType)) {
                         Message outputMessage = streamingOutput.message();
                         String text = streamingOutput.message().getText();
+                        System.out.println( text);
                         return text == null ? "" : text;
                     }
                 }

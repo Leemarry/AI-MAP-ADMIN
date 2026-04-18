@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>AI对话侧边栏（带操作菜单）</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    /* 侧边栏容器 */
+    .sidebar {
+      width: 320px;
+      height: 100vh;
+      background: #ffffff;
+      border-right: 1px solid #e5e7eb;
+      display: flex;
+      flex-direction: column;
+      padding: 20px 16px;
+      position: relative;
+    }
+
+    /* 顶部产品信息 */
+    .product-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+    .product-header .avatar {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      overflow: hidden;
+    }
+    .product-header .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .product-header .name {
+      font-size: 24px;
+      font-weight: 600;
+      color: #111827;
+    }
+
+    /* 新对话按钮 */
+    .new-chat-btn {
+      width: 100%;
+      padding: 12px 16px;
+      background: #eff6ff;
+      color: #2563eb;
+      border: none;
+      border-radius: 12px;
+      font-size: 18px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      transition: background 0.2s;
+      margin-bottom: 24px;
+    }
+    .new-chat-btn:hover {
+      background: #dbeafe;
+    }
+    .new-chat-btn .shortcut {
+      font-size: 14px;
+      color: #94a3b8;
+    }
+
+    /* 历史对话列表 */
+    .history-section {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+    }
+    .history-title {
+      font-size: 16px;
+      color: #94a3b8;
+      margin-bottom: 12px;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+      position: relative;
+    }
+    .history-item:hover {
+      background: #f3f4f6;
+    }
+    .history-item.active {
+      background: #eff6ff;
+    }
+    .history-item .icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+    .history-item .title {
+      flex: 1;
+      font-size: 18px;
+      color: #111827;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-item .more-btn {
+      width: 24px;
+      height: 24px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #94a3b8;
+      opacity: 0;
+      transition: opacity 0.2s;
+      flex-shrink: 0;
+    }
+    .history-item:hover .more-btn {
+      opacity: 1;
+    }
+    .history-item .more-btn:hover {
+      background: #e5e7eb;
+    }
+
+    /* 操作菜单 */
+    .action-menu {
+      position: absolute;
+      background: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      padding: 8px 0;
+      min-width: 160px;
+      z-index: 100;
+      display: none;
+    }
+    .action-menu.show {
+      display: block;
+    }
+    .action-menu-item {
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      transition: background 0.2s;
+      font-size: 16px;
+      color: #111827;
+    }
+    .action-menu-item:hover {
+      background: #f3f4f6;
+    }
+    .action-menu-item.delete {
+      color: #ef4444;
+    }
+
+    /* 底部用户信息 */
+    .user-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+    }
+    .user-footer .avatar {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: #f3f4f6;
+      overflow: hidden;
+    }
+    .user-footer .avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    .user-footer .name {
+      flex: 1;
+      font-size: 20px;
+      font-weight: 500;
+      color: #111827;
+    }
+    .user-footer .arrow {
+      color: #94a3b8;
+    }
+
+    /* 滚动条美化 */
+    .history-section::-webkit-scrollbar {
+      width: 6px;
+    }
+    .history-section::-webkit-scrollbar-thumb {
+      background: #d1d5db;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar">
+    <!-- 顶部产品信息 -->
+    <div class="product-header">
+      <div class="avatar">
+        <img src="https://via.placeholder.com/48" alt="豆包头像">
+      </div>
+      <div class="name">豆包</div>
+    </div>
+
+    <!-- 新对话按钮 -->
+    <button class="new-chat-btn">
+      <span>✏️ 新对话</span>
+      <span class="shortcut">Ctrl K</span>
+    </button>
+
+    <!-- 历史对话列表 -->
+    <div class="history-section">
+      <div class="history-title">历史对话</div>
+      <div class="history-list">
+        <div class="history-item" data-id="1">
+          <div class="icon">💬</div>
+          <div class="title">用户表SQL修改版</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item active" data-id="2">
+          <div class="icon">💬</div>
+          <div class="title">阿里云百炼Java SDK接入文档</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="3">
+          <div class="icon">💬</div>
+          <div class="title">Spring AI Alibaba Agent短期...</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="4">
+          <div class="icon">💬</div>
+          <div class="title">文件上传失败（表不存在）</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="5">
+          <div class="icon">💬</div>
+          <div class="title">北控北斗前端工程师笔试题解答</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="6">
+          <div class="icon">💬</div>
+          <div class="title">图片风格及提示词生成</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="7">
+          <div class="icon">💬</div>
+          <div class="title">Vue3+Vite+Element-UI Vue...</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="8">
+          <div class="icon">💬</div>
+          <div class="title">GeoJSON结构化输出方式选择</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="9">
+          <div class="icon">💬</div>
+          <div class="title">网站 H5 页面设计与部署</div>
+          <div class="more-btn">⋯</div>
+        </div>
+        <div class="history-item" data-id="10">
+          <div class="icon">💬</div>
+          <div class="title">Spring AI Bean类型不匹配问题</div>
+          <div class="more-btn">⋯</div>
+        </div>
+      </div>
+
+      <!-- 操作菜单 -->
+      <div class="action-menu" id="actionMenu">
+        <div class="action-menu-item">
+          <span>⇪</span> 置顶
+        </div>
+        <div class="action-menu-item">
+          <span>↶</span> 分享
+        </div>
+        <div class="action-menu-item">
+          <span>🖉</span> 重命名
+        </div>
+        <div class="action-menu-item">
+          <span>⚠</span> 举报
+        </div>
+        <div class="action-menu-item delete">
+          <span>🗑</span> 删除
+        </div>
+      </div>
+    </div>
+
+    <!-- 底部用户信息 -->
+    <div class="user-footer">
+      <div class="avatar">
+        <img src="https://via.placeholder.com/40" alt="用户头像">
+      </div>
+      <div class="name">微斯人（IKUN）</div>
+      <div class="arrow">></div>
+    </div>
+  </div>
+
+  <script>
+    const historyItems = document.querySelectorAll('.history-item');
+    const moreBtns = document.querySelectorAll('.more-btn');
+    const actionMenu = document.getElementById('actionMenu');
+
+    // 关闭菜单的通用方法
+    const closeMenu = () => {
+      actionMenu.classList.remove('show');
+    };
+
+    // 点击更多按钮，显示菜单
+    moreBtns.forEach((btn, index) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // 先关闭所有打开的菜单
+        closeMenu();
+
+        // 获取当前点击的项的位置，设置菜单位置
+        const itemRect = historyItems[index].getBoundingClientRect();
+        const sidebarRect = document.querySelector('.sidebar').getBoundingClientRect();
+        
+        actionMenu.style.top = `${itemRect.top - sidebarRect.top + 30}px`;
+        actionMenu.style.right = `${sidebarRect.width - itemRect.right + 10}px`;
+        actionMenu.classList.add('show');
+      });
+    });
+
+    // 点击其他地方关闭菜单
+    document.addEventListener('click', () => {
+      closeMenu();
+    });
+
+    // 点击菜单内不关闭
+    actionMenu.addEventListener('click', (e) => {
+      e.stopPropagation();
+    });
+
+    // 点击历史项高亮
+    historyItems.forEach(item => {
+      item.addEventListener('click', (e) => {
+        if (e.target.classList.contains('more-btn')) return;
+        historyItems.forEach(i => i.classList.remove('active'));
+        item.classList.add('active');
+      });
+    });
+
+    // 菜单选项点击示例
+    const menuItems = document.querySelectorAll('.action-menu-item');
+    menuItems.forEach(item => {
+      item.addEventListener('click', () => {
+        const text = item.textContent.trim();
+        alert(`点击了：${text}`);
+        closeMenu();
+      });
+    });
+  </script>
+</body>
+</html>

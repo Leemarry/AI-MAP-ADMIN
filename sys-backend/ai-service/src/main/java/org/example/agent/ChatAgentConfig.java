@@ -1,11 +1,13 @@
 package org.example.agent;
 
+import com.alibaba.cloud.ai.graph.StateGraph;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.agent.hook.skills.SkillsAgentHook;
-import com.alibaba.cloud.ai.graph.checkpoint.savers.MemorySaver;
+import com.alibaba.cloud.ai.graph.checkpoint.BaseCheckpointSaver;
 import com.alibaba.cloud.ai.graph.checkpoint.savers.redis.RedisSaver;
 import com.alibaba.cloud.ai.graph.skills.registry.SkillRegistry;
 import com.alibaba.cloud.ai.graph.skills.registry.classpath.ClasspathSkillRegistry;
+import org.example.config.OptimizedRedisSaver;
 import org.redisson.api.RedissonClient;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallbackProvider;
@@ -23,21 +25,18 @@ public class ChatAgentConfig {
     @Qualifier("chatRedissonClient")
     private RedissonClient chatRedissonClient;
 
-    @Bean(name = "ChatMcpAgent")
-    public ReactAgent chatAgent(@Qualifier("qwenChatModel") ChatModel chatModel, 
-                                 ToolCallbackProvider toolCallbackProvider) {
+    @Bean(name = "ChatAgent")
+    public ReactAgent chatAgent(@Qualifier("qwenChatModel") ChatModel chatModel) {
 
-        SkillRegistry skillRegistry = ClasspathSkillRegistry.builder()
-                .classpathPath("skills")
-                .build();
-
-        SkillsAgentHook skillsHook = SkillsAgentHook.builder()
-                .skillRegistry(skillRegistry)
-                .build();
-
-        RedisSaver redisSaver = RedisSaver.builder()
+        RedisSaver baseRedisSaver = RedisSaver.builder()
                 .redisson(chatRedissonClient)
                 .build();
+
+        BaseCheckpointSaver optimizedRedisSaver = new OptimizedRedisSaver(
+                baseRedisSaver,
+                chatRedissonClient,
+                StateGraph.DEFAULT_JACKSON_SERIALIZER
+        );
 
         return ReactAgent.builder()
                 .name("chat_mcp_agent")
@@ -48,9 +47,8 @@ public class ChatAgentConfig {
                         "2. 天气查询：获取指定城市的天气信息\n" +
                         "3. 时间工具：获取当前时间、计算日期差\n" +
                         "请根据用户需求选择合适的工具或技能来回答问题。")
-                .tools(toolCallbackProvider.getToolCallbacks())
-                .saver(redisSaver)
-                .hooks(List.of(skillsHook))
+
+                .saver(optimizedRedisSaver)
                 .build();
     }
 }

@@ -74,6 +74,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { chatApi } from '../../api/chat'
 
 const router = useRouter()
 const chatContainer = ref(null)
@@ -82,6 +83,7 @@ const inputBox = ref(null)
 const rightIcons = ref(null)
 const sendBtn = ref(null)
 const sidebarOpen = ref(false)
+const threadId = ref(null)
 
 const toggleSidebar = () => {
   sidebarOpen.value = !sidebarOpen.value
@@ -111,9 +113,13 @@ const handleKeypress = (e) => {
   }
 }
 
-const sendMessage = () => {
+const sendMessage = async () => {
   const text = inputBox.value.value.trim()
   if (!text) return
+
+  if (!threadId.value) {
+    threadId.value = crypto.randomUUID()
+  }
 
   emptyState.value.classList.add('hide')
   chatContainer.value.classList.add('show')
@@ -123,11 +129,17 @@ const sendMessage = () => {
   rightIcons.value.style.display = 'flex'
   sendBtn.value.style.display = 'none'
 
-  setTimeout(() => {
-    const botMsg = appendMsg('', 'bot')
-    const reply = "这是一条模拟流式回复，逐字显示，界面样式完全保持不变。"
-    typeWriter(botMsg, reply)
-  }, 500)
+  const botMsg = appendMsg('', 'bot')
+  try {
+    const result = chatApi.streamChat(text, threadId.value)
+    for await (const chunk of result.stream()) {
+      botMsg.textContent += chunk
+      chatContainer.value.scrollTop = chatContainer.value.scrollHeight
+    }
+  } catch (error) {
+    console.error('Chat error:', error)
+    botMsg.textContent = '抱歉，发生了错误，请稍后重试。'
+  }
 }
 
 const appendMsg = (content, role) => {
