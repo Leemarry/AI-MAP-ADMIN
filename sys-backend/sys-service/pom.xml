@@ -101,6 +101,7 @@
     <!-- Spring Boot 打包插件 -->
     <build>
         <plugins>
+            <!-- 只需要保留这个 Spring Boot 打包插件 -->
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
@@ -115,5 +116,6 @@
             </plugin>
         </plugins>
     </build>
+
 
 </project>

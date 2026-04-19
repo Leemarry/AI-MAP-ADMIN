@@ -6,7 +6,7 @@
         <nav class="nav-links">
           <router-link to="/" class="nav-link">首页</router-link>
           <router-link to="/features" class="nav-link active">功能</router-link>
-          <router-link to="/demo" class="nav-link">演示</router-link>
+          <router-link to="/chat" class="nav-link">对话</router-link>
         </nav>
       </div>
     </header>

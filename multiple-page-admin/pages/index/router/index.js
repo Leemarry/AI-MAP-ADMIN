@@ -17,8 +17,8 @@ const router = createRouter({
       component: FeaturesView
     },
     {
-      path: '/demo',
-      name: 'demo',
+      path: '/chat',
+      name: 'chat',
       component: ChatView
     }
   ]
