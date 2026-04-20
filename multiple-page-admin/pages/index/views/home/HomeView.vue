@@ -62,11 +62,14 @@ const navigateToMapbox = () => {
 }
 
 .navbar {
-  position: sticky;
+  position: fixed;
   top: 0;
-  background: rgba(255, 255, 255, 0.8);
-  backdrop-filter: blur(20px);
-  border-bottom: 1px solid #d2d2d7;
+  left: 0;
+  right: 0;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
   z-index: 100;
 }
 
@@ -84,6 +87,7 @@ const navigateToMapbox = () => {
   font-size: 22px;
   font-weight: 600;
   color: #1d1d1f;
+  letter-spacing: -0.01em;
 }
 
 .nav-links {
@@ -93,18 +97,21 @@ const navigateToMapbox = () => {
 
 .nav-link {
   font-size: 14px;
+  font-weight: 400;
   color: #1d1d1f;
   text-decoration: none;
-  transition: opacity 0.2s;
+  transition: all 0.2s ease;
+  opacity: 0.8;
 }
 
 .nav-link:hover,
 .nav-link.active {
-  opacity: 0.6;
+  opacity: 1;
+  color: #0066cc;
 }
 
 .hero {
-  padding: 120px 24px 80px;
+  padding: 160px 24px 100px;
   text-align: center;
 }
 
@@ -116,9 +123,10 @@ const navigateToMapbox = () => {
 .hero-title {
   font-size: 56px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   margin-bottom: 16px;
   color: #1d1d1f;
+  line-height: 1.1;
 }
 
 .hero-subtitle {
@@ -126,6 +134,7 @@ const navigateToMapbox = () => {
   color: #86868b;
   margin-bottom: 48px;
   line-height: 1.5;
+  font-weight: 400;
 }
 
 .hero-buttons {
@@ -139,39 +148,60 @@ const navigateToMapbox = () => {
   padding: 12px 24px;
   border-radius: 980px;
   font-size: 15px;
-  font-weight: 400;
+  font-weight: 500;
   text-decoration: none;
-  transition: all 0.2s;
+  transition: all 0.25s cubic-bezier(0.25, 0.1, 0.25, 1);
   cursor: pointer;
+  border: none;
+  letter-spacing: -0.01em;
 }
 
 .btn-primary {
-  background: #0071e3;
+  background: #0066cc;
   color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 102, 204, 0.25);
 }
 
 .btn-primary:hover {
   background: #0077ed;
+  transform: scale(1.02);
+  box-shadow: 0 6px 16px rgba(0, 102, 204, 0.3);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
 }
 
 .btn-secondary {
   background: #1d1d1f;
   color: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
 }
 
 .btn-secondary:hover {
   background: #424245;
+  transform: scale(1.02);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
 }
 
 .btn-outline {
-  border: 1px solid #0071e3;
-  color: #0071e3;
+  border: 1.5px solid #0066cc;
+  color: #0066cc;
   background: transparent;
 }
 
 .btn-outline:hover {
-  background: #0071e3;
+  background: #0066cc;
   color: #fff;
+  transform: scale(1.02);
+}
+
+.btn-outline:active {
+  transform: scale(0.98);
 }
 
 .features {
@@ -183,37 +213,48 @@ const navigateToMapbox = () => {
   margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 32px;
+  gap: 24px;
 }
 
 .feature-card {
-  background: #fff;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
   padding: 40px 32px;
-  border-radius: 18px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  border-radius: 24px;
+  box-shadow: 
+    0 4px 24px rgba(0, 0, 0, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.02);
   text-align: center;
-  transition: transform 0.3s;
+  transition: all 0.3s cubic-bezier(0.25, 0.1, 0.25, 1);
+  border: 1px solid rgba(0, 0, 0, 0.04);
 }
 
 .feature-card:hover {
   transform: translateY(-4px);
+  box-shadow: 
+    0 12px 40px rgba(0, 0, 0, 0.08),
+    0 4px 12px rgba(0, 0, 0, 0.04);
 }
 
 .feature-icon {
   font-size: 48px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
+  display: block;
 }
 
 .feature-card h3 {
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
   margin-bottom: 8px;
   color: #1d1d1f;
+  letter-spacing: -0.01em;
 }
 
 .feature-card p {
   font-size: 15px;
   color: #86868b;
-  line-height: 1.6;
+  line-height: 1.5;
+  font-weight: 400;
 }
 </style>

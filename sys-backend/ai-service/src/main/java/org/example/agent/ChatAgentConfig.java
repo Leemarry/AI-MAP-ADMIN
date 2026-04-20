@@ -1,21 +1,29 @@
 package org.example.agent;
 
+import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.graph.StateGraph;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
+import com.alibaba.cloud.ai.graph.agent.hook.Hook;
 import com.alibaba.cloud.ai.graph.agent.hook.skills.SkillsAgentHook;
 import com.alibaba.cloud.ai.graph.checkpoint.BaseCheckpointSaver;
 import com.alibaba.cloud.ai.graph.checkpoint.savers.redis.RedisSaver;
 import com.alibaba.cloud.ai.graph.skills.registry.SkillRegistry;
 import com.alibaba.cloud.ai.graph.skills.registry.classpath.ClasspathSkillRegistry;
 import org.example.config.OptimizedRedisSaver;
+import org.example.hook.MemoryTrimmingHook;
+import org.example.tool.BaiduBaikeTool;
+import org.example.tool.WeatherTools;
 import org.redisson.api.RedissonClient;
 import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
+import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Configuration
@@ -26,7 +34,9 @@ public class ChatAgentConfig {
     private RedissonClient chatRedissonClient;
 
     @Bean(name = "ChatAgent")
-    public ReactAgent chatAgent(@Qualifier("qwenChatModel") ChatModel chatModel) {
+    public ReactAgent chatAgent(
+            @Qualifier("qwenChatModel") ChatModel chatModel,
+            ToolCallbackProvider toolCallbackProvider) {
 
         RedisSaver baseRedisSaver = RedisSaver.builder()
                 .redisson(chatRedissonClient)
@@ -38,17 +48,48 @@ public class ChatAgentConfig {
                 StateGraph.DEFAULT_JACKSON_SERIALIZER
         );
 
+        // tool
+
+        List<ToolCallback> allTools = new ArrayList<>();
+
+        ToolCallback[]  baiduBaikeToolCallbacks = MethodToolCallbackProvider.builder().toolObjects(new BaiduBaikeTool()).build().getToolCallbacks();
+        for (ToolCallback callback :baiduBaikeToolCallbacks ) {
+            allTools.add(callback);
+        }
+
+        // 3. 创建 MapTools 实例（包含所有 @Tool 注解的方法）
+        WeatherTools mapTools = new WeatherTools();
+
+        // tool
+
+        SkillRegistry skillRegistry = ClasspathSkillRegistry.builder()
+                .classpathPath("skills")
+                .build();
+
+        SkillsAgentHook skillsHook = SkillsAgentHook.builder()
+                .skillRegistry(skillRegistry)
+                .build();
+
+        MemoryTrimmingHook memoryTrimmingHook = new MemoryTrimmingHook();
+
+        List<Hook> hooks = new ArrayList<>();
+        hooks.add(skillsHook);
+        //  hooks.add(memoryTrimmingHook);
+
         return ReactAgent.builder()
                 .name("chat_mcp_agent")
                 .model(chatModel)
-                .description("一个多功能智能助手，能回答问题、查询天气、地图导航和时间计算")
-                .instruction("你是一个友好的智能助手，拥有以下能力：\n" +
-                        "1. 地图相关：获取坐标、计算距离、地址查询、POI搜索、路径规划、交通状况、地理编码\n" +
-                        "2. 天气查询：获取指定城市的天气信息\n" +
-                        "3. 时间工具：获取当前时间、计算日期差\n" +
-                        "请根据用户需求选择合适的工具或技能来回答问题。")
-
+                .description("一个多功能的通用智能助手，能够回答各类问题、辅助完成复杂任务")
+                .instruction("你是一个友好、专业的通用智能助手。请根据用户需求选择合适的工具或技能来回答问题。\n")
+                .methodTools(mapTools)
+                .hooks(hooks)
                 .saver(optimizedRedisSaver)
+//                .returnReasoningContents(true)
+//                .enableLogging(true)
+//                .chatOptions(DashScopeChatOptions.builder()
+//                        .enableThinking(true)           // 开启思考）
+////                        .thinkingBudget(2000)          // 思考token预算（可选）
+//                        .build())
                 .build();
     }
 }

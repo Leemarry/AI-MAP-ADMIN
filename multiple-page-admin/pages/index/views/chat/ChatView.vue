@@ -107,40 +107,48 @@
       </div>
 
       <div class="input-area">
-        <div class="function-tags">
-          <button class="tag-btn">
-            <i class="fa-solid fa-brain"></i>深度思考
-          </button>
-          <button class="tag-btn">
-            <i class="fa-solid fa-magnifying-glass"></i>实时搜索
-          </button>
-        </div>
-        <div class="input-wrapper">
-          <button class="icon-btn" title="相机">
-            <i class="fa-solid fa-camera"></i>
-          </button>
-
-          <input
-            type="text"
-            class="message-input"
-            ref="inputBox"
-            placeholder="给 Chatmoe 发送消息"
-            @input="handleInput"
-            @keypress="handleKeypress"
-          >
-
-          <div class="right-icons" ref="rightIcons">
-            <button class="icon-btn" title="语音">
-              <i class="fa-solid fa-microphone"></i>
-            </button>
-            <button class="icon-btn" title="更多">
-              <i class="fa-solid fa-plus"></i>
-            </button>
+        <div class="input-card" :class="{ focused: isInputFocused }">
+          <div class="input-top">
+            <textarea
+              ref="inputBox"
+              class="message-input"
+              placeholder="给 Chatmoe 发送消息"
+              rows="1"
+              @input="handleInput"
+              @keydown="handleKeypress"
+              @focus="isInputFocused = true"
+              @blur="isInputFocused = false"
+            ></textarea>
           </div>
-
-          <button class="icon-btn send-icon" ref="sendBtn" style="display:none;" @click="sendMessage">
-            <i class="fa-solid fa-paper-plane"></i>
-          </button>
+          <div class="input-bottom">
+            <div class="toolbar-left">
+              <button class="toolbar-btn" title="相机">
+                <i class="fa-solid fa-camera"></i>
+              </button>
+              <button class="toolbar-btn" title="链接">
+                <i class="fa-solid fa-link"></i>
+              </button>
+              <button class="toolbar-btn tag-btn" title="深度思考">
+                <i class="fa-solid fa-brain"></i><span>深度思考</span>
+              </button>
+              <button class="toolbar-btn tag-btn" title="实时搜索">
+                <i class="fa-solid fa-magnifying-glass"></i><span>实时搜索</span>
+              </button>
+            </div>
+            <div class="toolbar-right">
+              <div class="switch-btns" ref="rightIcons">
+                <button class="toolbar-btn" title="语音">
+                  <i class="fa-solid fa-microphone"></i>
+                </button>
+                <button class="toolbar-btn" title="更多">
+                  <i class="fa-solid fa-ellipsis"></i>
+                </button>
+              </div>
+              <button class="toolbar-btn send-btn" ref="sendBtn" style="display:none;" @click="sendMessage" title="发送">
+                <i class="fa-solid fa-arrow-up"></i>
+              </button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -163,6 +171,7 @@ const inputBox = ref(null)
 const rightIcons = ref(null)
 const sendBtn = ref(null)
 const actionMenuRef = ref(null)
+const isInputFocused = ref(false)
 
 const currentThreadId = ref(null)
 const threads = ref([])
@@ -205,6 +214,7 @@ const goBack = () => {
 }
 
 const handleInput = () => {
+  autoResizeTextarea()
   if (inputBox.value.value.trim()) {
     rightIcons.value.style.display = 'none'
     sendBtn.value.style.display = 'flex'
@@ -214,8 +224,22 @@ const handleInput = () => {
   }
 }
 
+const autoResizeTextarea = () => {
+  const textarea = inputBox.value
+  textarea.style.height = 'auto'
+  const lineHeight = 24
+  const maxHeight = lineHeight * 6
+  textarea.style.height = Math.min(textarea.scrollHeight, maxHeight) + 'px'
+  if (textarea.scrollHeight > maxHeight) {
+    textarea.style.overflowY = 'auto'
+  } else {
+    textarea.style.overflowY = 'hidden'
+  }
+}
+
 const handleKeypress = (e) => {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault()
     sendMessage()
   }
 }
@@ -241,6 +265,8 @@ const sendMessage = async () => {
 
   appendMsg(text, 'user')
   inputBox.value.value = ''
+  inputBox.value.style.height = 'auto'
+  inputBox.value.style.overflowY = 'hidden'
   rightIcons.value.style.display = 'flex'
   sendBtn.value.style.display = 'none'
 
@@ -742,8 +768,11 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 16px;
-  border-bottom: 1px solid #f0f0f0;
+  padding: 12px 20px;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
   position: relative;
   z-index: 100;
 }
@@ -754,24 +783,39 @@ onUnmounted(() => {
 }
 
 .menu-btn {
-  font-size: 20px;
+  font-size: 18px;
   background: none;
   border: none;
   cursor: pointer;
-  color: #333;
+  color: #1d1d1f;
+  padding: 8px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.menu-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .nav-title {
   font-size: 15px;
   font-weight: 500;
+  color: #1d1d1f;
 }
 
 .top-right-btn {
   background: none;
   border: none;
-  font-size: 18px;
+  font-size: 16px;
   cursor: pointer;
-  color: #333;
+  color: #1d1d1f;
+  padding: 8px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+.top-right-btn:hover {
+  background: rgba(0, 0, 0, 0.04);
 }
 
 .chat-container {
@@ -844,80 +888,199 @@ onUnmounted(() => {
 }
 
 .input-area {
-  padding: 12px 16px 20px;
-  background: #fff;
+  padding: 12px 20px 20px;
+  background: transparent;
 }
 
-.function-tags {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 8px;
+.input-card {
+  background: #ffffff;
+  border-radius: 16px;
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+  transition: all 0.2s ease;
+  overflow: hidden;
 }
 
-.tag-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-  background: #f5f7fa;
-  border: 1px solid #e5e6eb;
-  border-radius: 12px;
-  padding: 6px 10px;
-  font-size: 12px;
-  color: #333;
-  cursor: pointer;
+.input-card.focused {
+  border-color: rgba(0, 102, 204, 0.4);
+  box-shadow: 0 4px 20px rgba(0, 102, 204, 0.12);
 }
 
-.tag-btn i {
-  font-size: 12px;
-}
-
-.input-wrapper {
-  display: flex;
-  align-items: center;
-  background: #f5f5f5;
-  border-radius: 12px;
-  padding: 8px 12px;
-  border: 1px solid #eee;
-}
-
-.icon-btn {
-  background: none;
-  border: none;
-  font-size: 18px;
-  color: #666;
-  cursor: pointer;
-  padding: 0 6px;
-  flex-shrink: 0;
-}
-
-.right-icons {
-  display: flex;
-}
-
-.send-icon {
-  color: #fff;
-  background-color: #2d8cf0;
-  border-radius: 50%;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.input-top {
+  padding: 12px 14px 4px;
 }
 
 .message-input {
-  flex: 1;
+  width: 100%;
   border: none;
   background: transparent;
   outline: none;
   font-size: 14px;
-  padding: 8px 6px;
-  min-width: 0;
+  line-height: 24px;
+  color: #333;
+  resize: none;
+  overflow: hidden;
+  min-height: 24px;
+  max-height: calc(24px * 6);
+  padding: 0;
+  font-family: inherit;
 }
 
 .message-input::placeholder {
   color: #999;
+}
+
+.input-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 8px 8px;
+  gap: 8px;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.toolbar-left::-webkit-scrollbar {
+  display: none;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.switch-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.toolbar-btn {
+  background: none;
+  border: none;
+  font-size: 14px;
+  color: #86868b;
+  cursor: pointer;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.toolbar-btn:hover {
+  color: #1d1d1f;
+  background: rgba(0, 0, 0, 0.04);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+}
+
+.toolbar-btn.tag-btn {
+  width: auto;
+  padding: 0 10px;
+  border-radius: 16px;
+  font-size: 12px;
+  gap: 4px;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+
+.toolbar-btn.tag-btn:hover {
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+.toolbar-btn.tag-btn i {
+  font-size: 12px;
+}
+
+.toolbar-btn.tag-btn span {
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.send-btn {
+  color: #fff !important;
+  background-color: #0066cc;
+  box-shadow: 0 2px 8px rgba(0, 102, 204, 0.3);
+}
+
+.send-btn:hover {
+  color: #fff !important;
+  background: #0077ed;
+  box-shadow: 0 4px 16px rgba(0, 102, 204, 0.4);
+}
+
+.send-btn i {
+  font-size: 14px;
+}
+
+@media (max-width: 768px) {
+  .input-area {
+    padding: 8px 12px 12px;
+  }
+
+  .input-card {
+    border-radius: 12px;
+    box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
+  }
+
+  .input-top {
+    padding: 10px 12px 2px;
+  }
+
+  .message-input {
+    font-size: 15px;
+    line-height: 24px;
+  }
+
+  .input-bottom {
+    padding: 4px 6px 6px;
+    gap: 6px;
+  }
+
+  .toolbar-left {
+    gap: 2px;
+  }
+
+  .toolbar-right {
+    gap: 2px;
+  }
+
+  .switch-btns {
+    gap: 2px;
+  }
+
+  .toolbar-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+  }
+
+  .toolbar-btn.tag-btn {
+    padding: 0 8px;
+    border-radius: 14px;
+  }
+
+  .send-btn {
+    width: 30px;
+    height: 30px;
+  }
+
+  .send-btn i {
+    font-size: 13px;
+  }
 }
 
 .history-section::-webkit-scrollbar {
