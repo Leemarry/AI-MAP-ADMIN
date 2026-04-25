@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>SRS 本地推流</title>
+    <style>
+        body { padding: 20px; }
+        #video { width: 480px; border: 1px solid #ccc; }
+        .btn { padding: 10px 20px; margin: 10px 0; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h3>本地摄像头 → 本地 SRS 推流</h3>
+    <button class="btn" id="startBtn">打开摄像头并推流</button>
+    <br>
+    <video id="video" autoplay muted playsinline></video>
+
+    <script>
+        // ====================== 配置 ======================
+        const SRS_RTC_URL = "webrtc://localhost:8088/live/livestream";
+        const PLAY_URL     = "http://localhost:8080/live/livestream.flv";
+        // ==================================================
+
+        let pc = null;  // WebRTC 连接
+        let videoEl = document.getElementById('video');
+        let startBtn = document.getElementById('startBtn');
+
+        startBtn.onclick = async () => {
+            try {
+                startBtn.disabled = true;
+                startBtn.innerText = "推流中...";
+
+                // 1. 打开摄像头（localhost 下 HTTP 直接可用！）
+                const mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+
+                // 2. 本地预览
+                videoEl.srcObject = mediaStream;
+
+                // 3. 推流到 SRS
+                await publishToSRS(mediaStream);
+                alert("推流成功！\n播放地址：" + PLAY_URL);
+
+            } catch (e) {
+                alert("失败：" + e.message);
+                startBtn.disabled = false;
+            }
+        };
+
+        // 推流到 SRS WebRTC
+        async function publishToSRS(mediaStream) {
+            pc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+
+            pc.onicecandidate = (e) => {
+                if (!e.candidate) return;
+                console.log("ICE:", e.candidate.candidate);
+            };
+
+            // 把音视频轨道加入 WebRTC
+            mediaStream.getTracks().forEach(track => {
+                pc.addTrack(track, mediaStream);
+            });
+
+            // 1. 创建 SDP Offer
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            // 2. 发送到 SRS
+            const res = await fetch("http://localhost:1985/rtc/v1/publish/", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    streamurl: SRS_RTC_URL,
+                    sdp: offer.sdp
+                })
+            });
+
+            const data = await res.json();
+            await pc.setRemoteDescription(new RTCSessionDescription({
+                type: 'answer',
+                sdp: data.sdp
+            }));
+        }
+    </script>
+</body>
+</html>

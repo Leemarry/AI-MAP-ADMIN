@@ -158,7 +158,7 @@ public class VolcEngineAiConfig {
 
 
 
-    private final String QWEN_MODEL = "deepseek-v3.2-exp";
+    private final String QWEN_MODEL = "kimi-k2-thinking";
 
     /**
      * 方式1:${}

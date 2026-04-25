@@ -31,37 +31,41 @@
               <div class="title" @dblclick="handleRename(thread)">
                 {{ thread.name }}
               </div>
-              <div class="more-btn" @click.stop="showActionMenu($event, thread)">
-                <i class="fa-solid fa-ellipsis"></i>
+            <el-popover
+              placement="right-end"
+              :width="160"
+              trigger="click"
+              :teleported="true"
+              popper-class="thread-action-popover"
+            >
+              <template #reference>
+                <div class="more-btn">
+                  <i class="fa-solid fa-ellipsis"></i>
+                </div>
+              </template>
+              <div class="action-menu-list">
+                <div class="action-menu-item" @click="handlePin(thread)">
+                  <span><i :class="thread.pinned ? 'fa-solid fa-thumbtack-slash' : 'fa-solid fa-thumbtack'"></i></span>
+                  {{ thread.pinned ? '取消置顶' : '置顶' }}
+                </div>
+                <div class="action-menu-item" @click="handleShare(thread)">
+                  <span><i class="fa-solid fa-share"></i></span>
+                  分享
+                </div>
+                <div class="action-menu-item" @click="handleRename(thread)">
+                  <span><i class="fa-solid fa-pen"></i></span>
+                  重命名
+                </div>
+                <div class="action-menu-item" @click="handleReport(thread)">
+                  <span><i class="fa-solid fa-exclamation-triangle"></i></span>
+                  举报
+                </div>
+                <div class="action-menu-item delete" @click="handleDelete(thread)">
+                  <span><i class="fa-solid fa-trash-can"></i></span>
+                  删除
+                </div>
               </div>
-            </div>
-          </div>
-
-          <div
-            class="action-menu"
-            :class="{ show: actionMenu.show }"
-            :style="actionMenu.style"
-            ref="actionMenuRef"
-          >
-            <div class="action-menu-item" @click="handlePin">
-              <span><i :class="currentActionThread?.pinned ? 'fa-solid fa-thumbtack-slash' : 'fa-solid fa-thumbtack'"></i></span>
-              {{ currentActionThread?.pinned ? '取消置顶' : '置顶' }}
-            </div>
-            <div class="action-menu-item" @click="handleShare">
-              <span><i class="fa-solid fa-share"></i></span>
-              分享
-            </div>
-            <div class="action-menu-item" @click="handleRename(currentActionThread)">
-              <span><i class="fa-solid fa-pen"></i></span>
-              重命名
-            </div>
-            <div class="action-menu-item" @click="handleReport">
-              <span><i class="fa-solid fa-exclamation-triangle"></i></span>
-              举报
-            </div>
-            <div class="action-menu-item delete" @click="handleDelete">
-              <span><i class="fa-solid fa-trash-can"></i></span>
-              删除
+            </el-popover>
             </div>
           </div>
         </div>
@@ -136,15 +140,20 @@
               </button>
             </div>
             <div class="toolbar-right">
-              <div class="switch-btns" ref="rightIcons">
-                <button class="toolbar-btn" title="语音">
+              <div class="switch-btns" ref="rightIcons" v-if="!isRecording">
+                <button class="toolbar-btn" title="语音" @click="toggleVoiceRecording">
                   <i class="fa-solid fa-microphone"></i>
                 </button>
                 <button class="toolbar-btn" title="更多">
                   <i class="fa-solid fa-ellipsis"></i>
                 </button>
               </div>
-              <button class="toolbar-btn send-btn" ref="sendBtn" style="display:none;" @click="sendMessage" title="发送">
+              <div v-if="isRecording">
+                <button class="toolbar-btn recording-btn" title="点击停止录入并发送" @click="toggleVoiceRecording">
+                  <i class="fa-solid fa-ellipsis"></i>
+                </button>
+              </div>
+              <button class="toolbar-btn send-btn" ref="sendBtn" v-show="!isRecording && hasText" @click="sendMessage" title="发送">
                 <i class="fa-solid fa-arrow-up"></i>
               </button>
             </div>
@@ -170,20 +179,19 @@ const emptyState = ref(null)
 const inputBox = ref(null)
 const rightIcons = ref(null)
 const sendBtn = ref(null)
-const actionMenuRef = ref(null)
 const isInputFocused = ref(false)
+const isRecording = ref(false)
+const hasText = ref(false)
+
+let speechRecognition = null
+let isRecordingActive = false
+let finalText = ''
 
 const currentThreadId = ref(null)
 const threads = ref([])
 const hasMessages = ref(false)
 const tempThreadId = ref(null)
 const isTempIdUsed = ref(false)
-
-const actionMenu = ref({
-  show: false,
-  style: { top: '0px', left: '0px' }
-})
-const currentActionThread = ref(null)
 
 const sortedThreads = computed(() => {
   return [...threads.value].sort((a, b) => {
@@ -201,10 +209,12 @@ const currentThreadName = computed(() => {
   return thread ? thread.name : '新对话'
 })
 
+// 切换侧边栏
 const toggleSidebar = () => {
   sidebarStore.toggle()
 }
 
+// 返回上一页
 const goBack = () => {
   if (window.history.length > 1) {
     router.back()
@@ -213,30 +223,109 @@ const goBack = () => {
   }
 }
 
+// 更新底部按钮显示状态
+const updateButtonVisibility = () => {
+  const hasContent = inputBox.value.value.trim().length > 0
+  hasText.value = hasContent
+  if (rightIcons.value) rightIcons.value.style.display = hasContent ? 'none' : 'flex'
+  if (sendBtn.value) sendBtn.value.style.display = hasContent ? 'flex' : 'none'
+}
+
+// 处理输入变化
 const handleInput = () => {
   autoResizeTextarea()
-  if (inputBox.value.value.trim()) {
-    rightIcons.value.style.display = 'none'
-    sendBtn.value.style.display = 'flex'
-  } else {
-    rightIcons.value.style.display = 'flex'
-    sendBtn.value.style.display = 'none'
+  updateButtonVisibility()
+}
+
+// 初始化语音识别
+const initSpeechRecognition = () => {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+  if (!SpeechRecognition) return null
+
+  const recognition = new SpeechRecognition()
+  recognition.lang = 'zh-CN'
+  recognition.continuous = true
+  recognition.interimResults = true
+
+  recognition.onresult = (e) => {
+    let interimText = ''
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const transcript = e.results[i][0].transcript
+      if (e.results[i].isFinal) {
+        finalText += transcript + ' '
+      } else {
+        interimText = transcript
+      }
+    }
+    inputBox.value.value = (finalText + interimText).trim()
+    hasText.value = inputBox.value.value.trim().length > 0
+    autoResizeTextarea()
+  }
+
+  recognition.onend = () => {
+    if (isRecordingActive) {
+      try { recognition.start() } catch (err) {
+        console.error('语音识别重启失败:', err)
+      }
+    }
+  }
+
+  recognition.onerror = (err) => {
+    console.error('语音识别错误:', err)
+    stopRecording()
+  }
+
+  return recognition
+}
+
+// 切换录音状态
+const toggleVoiceRecording = () => {
+  isRecording.value ? stopRecording() : startRecording()
+}
+
+// 开始录音
+const startRecording = () => {
+  if (!speechRecognition) speechRecognition = initSpeechRecognition()
+  if (!speechRecognition) {
+    alert('你的浏览器不支持语音转文字，请使用 Chrome / Edge 浏览器')
+    return
+  }
+
+  finalText = inputBox.value.value.trim() ? inputBox.value.value.trim() + ' ' : ''
+  isRecordingActive = true
+  isRecording.value = true
+  hasText.value = false
+
+  try { speechRecognition.start() } catch (err) {
+    console.error('语音识别启动失败:', err)
+    isRecording.value = false
+    isRecordingActive = false
   }
 }
 
+// 停止录音
+const stopRecording = () => {
+  isRecordingActive = false
+  isRecording.value = false
+  if (speechRecognition) {
+    try { speechRecognition.stop() } catch (err) {
+      console.error('语音识别停止失败:', err)
+    }
+  }
+  updateButtonVisibility()
+  if (inputBox.value.value.trim()) autoResizeTextarea()
+}
+
+// 自动调整文本框高度
 const autoResizeTextarea = () => {
   const textarea = inputBox.value
   textarea.style.height = 'auto'
-  const lineHeight = 24
-  const maxHeight = lineHeight * 6
+  const maxHeight = 24 * 6
   textarea.style.height = Math.min(textarea.scrollHeight, maxHeight) + 'px'
-  if (textarea.scrollHeight > maxHeight) {
-    textarea.style.overflowY = 'auto'
-  } else {
-    textarea.style.overflowY = 'hidden'
-  }
+  textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden'
 }
 
+// 处理按键事件
 const handleKeypress = (e) => {
   if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
     e.preventDefault()
@@ -244,31 +333,16 @@ const handleKeypress = (e) => {
   }
 }
 
+// 发送消息
 const sendMessage = async () => {
+  stopRecording()
   const text = inputBox.value.value.trim()
   if (!text) return
 
-  if (!currentThreadId.value) {
-    const threadName = text.substring(0, 20)
-    const usedId = tempThreadId.value
-    await chatApi.createThread(threadName, usedId)
-    isTempIdUsed.value = true
-    const newId = await chatApi.getNewThreadId()
-    tempThreadId.value = newId
-    currentThreadId.value = usedId
-    await loadThreads()
-  }
-
-  emptyState.value.classList.add('hide')
-  chatContainer.value.classList.add('show')
-  hasMessages.value = true
-
+  await ensureThreadExists(text)
+  showChatInterface()
   appendMsg(text, 'user')
-  inputBox.value.value = ''
-  inputBox.value.style.height = 'auto'
-  inputBox.value.style.overflowY = 'hidden'
-  rightIcons.value.style.display = 'flex'
-  sendBtn.value.style.display = 'none'
+  clearInput()
 
   const botMsg = appendMsg('', 'bot')
   try {
@@ -283,6 +357,35 @@ const sendMessage = async () => {
   }
 }
 
+// 确保会话存在
+const ensureThreadExists = async (text) => {
+  if (currentThreadId.value) return
+  const usedId = tempThreadId.value
+  await chatApi.createThread(text.substring(0, 20), usedId)
+  isTempIdUsed.value = true
+  tempThreadId.value = await chatApi.getNewThreadId()
+  currentThreadId.value = usedId
+  await loadThreads()
+}
+
+// 显示聊天界面
+const showChatInterface = () => {
+  emptyState.value.classList.add('hide')
+  chatContainer.value.classList.add('show')
+  hasMessages.value = true
+}
+
+// 清空输入框
+const clearInput = () => {
+  inputBox.value.value = ''
+  inputBox.value.style.height = 'auto'
+  inputBox.value.style.overflowY = 'hidden'
+  hasText.value = false
+  finalText = ''
+  updateButtonVisibility()
+}
+
+// 添加消息到聊天区域
 const appendMsg = (content, role) => {
   const div = document.createElement('div')
   div.className = `message message-${role}`
@@ -292,37 +395,31 @@ const appendMsg = (content, role) => {
   return div
 }
 
+// 加载会话列表
 const loadThreads = async () => {
   threads.value = await chatApi.getThreads()
 }
 
+// 选择会话
 const selectThread = async (threadId) => {
   currentThreadId.value = threadId
   hasMessages.value = false
-  closeActionMenu()
 
-  // 清空聊天区域，显示骨架屏
   chatContainer.value.innerHTML = ''
   chatContainer.value.classList.add('show')
   emptyState.value.classList.add('hide')
   showSkeleton()
 
-  // 加载聊天历史
   try {
     const history = await chatApi.getChatHistory(threadId)
     hideSkeleton()
-
     if (history && history.messages && history.messages.length > 0) {
-      // 渲染历史消息
       history.messages.forEach(msg => {
-        // 支持多种USER/ASSISTANT的大小写格式
-        const isUser = msg.type && msg.type.toLowerCase() === 'user'
-        const role = isUser ? 'user' : 'bot'
+        const role = msg.type?.toLowerCase() === 'user' ? 'user' : 'bot'
         appendMsg(msg.content || '', role)
       })
       hasMessages.value = true
     } else {
-      // 没有历史消息，显示空状态
       emptyState.value.classList.remove('hide')
       chatContainer.value.classList.remove('show')
     }
@@ -336,7 +433,7 @@ const selectThread = async (threadId) => {
 
 // 显示骨架屏
 const showSkeleton = () => {
-  const skeletonHtml = `
+  chatContainer.value.innerHTML = `
     <div class="skeleton-wrapper">
       <div class="skeleton-message skeleton-bot"></div>
       <div class="skeleton-message skeleton-user"></div>
@@ -344,17 +441,15 @@ const showSkeleton = () => {
       <div class="skeleton-message skeleton-user"></div>
     </div>
   `
-  chatContainer.value.innerHTML = skeletonHtml
 }
 
 // 隐藏骨架屏
 const hideSkeleton = () => {
   const skeleton = chatContainer.value.querySelector('.skeleton-wrapper')
-  if (skeleton) {
-    skeleton.remove()
-  }
+  if (skeleton) skeleton.remove()
 }
 
+// 创建新对话
 const createNewChat = async () => {
   if (currentThreadId.value) {
     const currentThread = threads.value.find(t => t.id === currentThreadId.value)
@@ -367,61 +462,33 @@ const createNewChat = async () => {
     if (!isTempIdUsed.value) {
       currentThreadId.value = null
     } else {
-      const newId = await chatApi.getNewThreadId()
-      tempThreadId.value = newId
+      tempThreadId.value = await chatApi.getNewThreadId()
       isTempIdUsed.value = false
       currentThreadId.value = null
     }
   }
-
   hasMessages.value = false
   emptyState.value.classList.remove('hide')
   chatContainer.value.classList.remove('show')
   chatContainer.value.innerHTML = ''
 }
 
-const showActionMenu = (event, thread) => {
-  currentActionThread.value = thread
-
-  const btnRect = event.currentTarget.getBoundingClientRect()
-
-  const top = btnRect.top
-  const left = btnRect.right + 10
-
-  actionMenu.value.style = {
-    top: `${top}px`,
-    left: `${left}px`,
-    right: 'auto'
-  }
-  actionMenu.value.show = true
-}
-
-const closeActionMenu = () => {
-  actionMenu.value.show = false
-  currentActionThread.value = null
-}
-
-const handlePin = async () => {
-  if (!currentActionThread.value) return
-  await chatApi.togglePin(currentActionThread.value.id)
+// 置顶会话
+const handlePin = async (thread) => {
+  if (!thread) return
+  await chatApi.togglePin(thread.id)
   await loadThreads()
-  closeActionMenu()
 }
 
-const handleShare = () => {
+// 分享会话
+const handleShare = (thread) => {
+  if (!thread) return
   alert('分享功能开发中...')
-  closeActionMenu()
 }
 
+// 重命名会话
 const handleRename = async (thread) => {
   if (!thread) return
-  
-  // 先关闭菜单
-  closeActionMenu()
-  
-  // 稍微延迟一下再打开弹窗，让菜单先隐藏
-  await nextTick()
-  
   try {
     const { value } = await ElMessageBox.prompt('请输入新的会话名称', '编辑对话名称', {
       confirmButtonText: '确定',
@@ -434,70 +501,58 @@ const handleRename = async (thread) => {
       closeOnClickModal: true,
       closeOnPressEscape: true
     })
-    if (value && value.trim()) {
+    if (value?.trim()) {
       await chatApi.updateThreadName(thread.id, value.trim())
       await loadThreads()
     }
-  } catch {
-  }
+  } catch {}
 }
 
-const handleReport = () => {
+// 举报会话
+const handleReport = (thread) => {
+  if (!thread) return
   alert('举报功能开发中...')
-  closeActionMenu()
 }
 
-const handleDelete = async () => {
-  if (!currentActionThread.value) return
+// 删除会话
+const handleDelete = async (thread) => {
+  if (!thread) return
   try {
     await ElMessageBox.confirm('确定要删除这个会话吗？', '删除会话', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
     })
-    await chatApi.deleteThread(currentActionThread.value.id)
-    if (currentThreadId.value === currentActionThread.value.id) {
+    await chatApi.deleteThread(thread.id)
+    if (currentThreadId.value === thread.id) {
       currentThreadId.value = null
       hasMessages.value = false
       emptyState.value.classList.remove('hide')
       chatContainer.value.classList.remove('show')
       chatContainer.value.innerHTML = ''
       if (isTempIdUsed.value) {
-        const newId = await chatApi.getNewThreadId()
-        tempThreadId.value = newId
+        tempThreadId.value = await chatApi.getNewThreadId()
         isTempIdUsed.value = false
       }
     }
     await loadThreads()
-  } catch {
-  }
-  closeActionMenu()
+  } catch {}
 }
 
-const handleDocumentClick = (e) => {
-  if (actionMenuRef.value && !actionMenuRef.value.contains(e.target)) {
-    const clickedOnMoreBtn = e.target.closest('.more-btn')
-    if (!clickedOnMoreBtn) {
-      closeActionMenu()
-    }
-  }
-}
-
+// 处理历史项点击
 const handleHistoryItemClick = (e, thread) => {
   if (e.target.closest('.more-btn')) return
+  if (currentThreadId.value === thread.id) return
   selectThread(thread.id)
 }
 
 onMounted(async () => {
   await loadThreads()
-  const newId = await chatApi.getNewThreadId()
-  tempThreadId.value = newId
+  tempThreadId.value = await chatApi.getNewThreadId()
   isTempIdUsed.value = false
-  document.addEventListener('click', handleDocumentClick)
 })
 
 onUnmounted(() => {
-  document.removeEventListener('click', handleDocumentClick)
 })
 </script>
 
@@ -654,16 +709,8 @@ onUnmounted(() => {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  cursor: text;
   padding: 2px 4px;
   border-radius: 4px;
-  border: 1px solid transparent;
-  background: transparent;
-}
-
-.history-item .title:hover {
-  background: #f3f4f6;
-  border-color: #e5e7eb;
 }
 
 .history-item .more-btn {
@@ -688,19 +735,17 @@ onUnmounted(() => {
   background: #e5e7eb;
 }
 
-.action-menu {
-  position: fixed;
+.thread-action-popover {
   background: #ffffff;
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   padding: 8px 0;
   min-width: 160px;
-  z-index: 1000;
-  display: none;
 }
 
-.action-menu.show {
-  display: block;
+.action-menu-list {
+  display: flex;
+  flex-direction: column;
 }
 
 .action-menu-item {
@@ -710,8 +755,9 @@ onUnmounted(() => {
   gap: 10px;
   cursor: pointer;
   transition: background 0.2s;
-  font-size: 16px;
+  font-size: 14px;
   color: #111827;
+  white-space: nowrap;
 }
 
 .action-menu-item:hover {
@@ -1024,6 +1070,27 @@ onUnmounted(() => {
 
 .send-btn i {
   font-size: 14px;
+}
+
+.recording-btn {
+  color: #fff !important;
+  background-color: #ff4444;
+  box-shadow: 0 2px 8px rgba(255, 68, 68, 0.4);
+  animation: recording-pulse 1.5s ease-in-out infinite;
+}
+
+.recording-btn:hover {
+  background: #cc0000;
+  box-shadow: 0 4px 16px rgba(255, 68, 68, 0.5);
+}
+
+@keyframes recording-pulse {
+  0%, 100% {
+    box-shadow: 0 2px 8px rgba(255, 68, 68, 0.4);
+  }
+  50% {
+    box-shadow: 0 2px 16px rgba(255, 68, 68, 0.7);
+  }
 }
 
 @media (max-width: 768px) {

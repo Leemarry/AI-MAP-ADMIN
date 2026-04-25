@@ -12,6 +12,7 @@ import com.alibaba.cloud.ai.graph.skills.registry.classpath.ClasspathSkillRegist
 import org.example.config.OptimizedRedisSaver;
 import org.example.hook.MemoryTrimmingHook;
 import org.example.tool.BaiduBaikeTool;
+import org.example.tool.TimeTools;
 import org.example.tool.WeatherTools;
 import org.redisson.api.RedissonClient;
 import org.springframework.ai.chat.model.ChatModel;
@@ -35,7 +36,7 @@ public class ChatAgentConfig {
 
     @Bean(name = "ChatAgent")
     public ReactAgent chatAgent(
-            @Qualifier("qwenChatModel") ChatModel chatModel,
+            @Qualifier("doubaoChatModel") ChatModel chatModel,
             ToolCallbackProvider toolCallbackProvider) {
 
         RedisSaver baseRedisSaver = RedisSaver.builder()
@@ -58,7 +59,8 @@ public class ChatAgentConfig {
         }
 
         // 3. 创建 MapTools 实例（包含所有 @Tool 注解的方法）
-        WeatherTools mapTools = new WeatherTools();
+        WeatherTools weatherTools = new WeatherTools();
+        TimeTools timeTools = new TimeTools();
 
         // tool
 
@@ -74,22 +76,23 @@ public class ChatAgentConfig {
 
         List<Hook> hooks = new ArrayList<>();
         hooks.add(skillsHook);
-        //  hooks.add(memoryTrimmingHook);
+        hooks.add(memoryTrimmingHook);
 
         return ReactAgent.builder()
                 .name("chat_mcp_agent")
                 .model(chatModel)
                 .description("一个多功能的通用智能助手，能够回答各类问题、辅助完成复杂任务")
                 .instruction("你是一个友好、专业的通用智能助手。请根据用户需求选择合适的工具或技能来回答问题。\n")
-                .methodTools(mapTools)
+                .methodTools(weatherTools, timeTools)
                 .hooks(hooks)
-                .saver(optimizedRedisSaver)
-//                .returnReasoningContents(true)
-//                .enableLogging(true)
-//                .chatOptions(DashScopeChatOptions.builder()
-//                        .enableThinking(true)           // 开启思考）
-////                        .thinkingBudget(2000)          // 思考token预算（可选）
-//                        .build())
+                .saver(baseRedisSaver)
+                .returnReasoningContents(true)
+                .enableLogging(true)
+                .chatOptions(DashScopeChatOptions.builder()
+                        .enableThinking(true)           // 开启思考）
+//                        .thinkingBudget(2000)          // 思考token预算（可选）
+                        .build())
                 .build();
+        // DeepSeek v3.1 不能同时开 thinking + 函数调用！
     }
 }

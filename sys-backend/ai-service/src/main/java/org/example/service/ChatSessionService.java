@@ -14,6 +14,7 @@ import org.example.model.ChatSession;
 import org.example.utils.LogUtils;
 import org.example.vo.ChatSessionVO;
 import org.redisson.api.RedissonClient;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -248,7 +249,7 @@ public class ChatSessionService {
             List<Map<String, Object>> messages = new ArrayList<>();
             Map<String, Object> state = latestCheckpoint.getState();
             if (state != null && state.containsKey("messages")) {
-                Object messagesObj = state.get("messages");
+                           Object messagesObj = state.get("messages");
                 if (messagesObj instanceof List) {
                     List<?> messageList = (List<?>) messagesObj;
                     for (Object msgObj : messageList) {
@@ -257,6 +258,12 @@ public class ChatSessionService {
                             Map<String, Object> messageData = new HashMap<>();
                             messageData.put("type", msg.getMessageType());
                             messageData.put("content", msg.getText());
+                            if (msg instanceof AssistantMessage assistantMsg) {
+                                Map<String, Object> metadata = assistantMsg.getMetadata();
+                                if (metadata != null && metadata.containsKey("reasoningContent")) {
+                                    messageData.put("reasoningContent", metadata.get("reasoningContent"));
+                                }
+                            }
                             messages.add(messageData);
                         } else if (msgObj instanceof Map) {
                             messages.add((Map<String, Object>) msgObj);

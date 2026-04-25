@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRS 综合播放器</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        .controls {
+            margin: 20px 0;
+            padding: 20px;
+            background: #f5f5f5;
+            border-radius: 8px;
+        }
+        .protocol-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        .protocol-tab {
+            padding: 10px 20px;
+            border: none;
+            background: #e0e0e0;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.2s;
+        }
+        .protocol-tab.active {
+            background: #1890ff;
+            color: white;
+        }
+        .input-group {
+            margin: 12px 0;
+            display: flex;
+            align-items: center;
+        }
+        .input-group label {
+            display: inline-block;
+            width: 100px;
+            font-weight: bold;
+        }
+        .input-group input {
+            flex: 1;
+            max-width: 500px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        .buttons {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            padding: 10px 24px;
+            background: #1890ff;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        button.stop {
+            background: #ff4d4f;
+        }
+        button.stop:hover {
+            background: #ff7875;
+        }
+        #video {
+            width: 100%;
+            max-width: 900px;
+            background: #000;
+            margin-top: 20px;
+            border-radius: 5px;
+        }
+        .status {
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 5px;
+        }
+        .status.success {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .status.error {
+            background: #fff2f0;
+            color: #ff4d4f;
+        }
+        .status.info {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+        .tips {
+            margin-top: 15px;
+            padding: 15px;
+            background: #fff9e6;
+            border-left: 4px solid #faad14;
+            border-radius: 4px;
+        }
+        .tips h4 {
+            margin: 0 0 8px 0;
+            color: #faad14;
+        }
+        .tips ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+        .tips li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+<body>
+    <h2>SRS 综合播放器 (WebRTC / HTTP-FLV / HLS)</h2>
+
+    <div class="controls">
+        <div class="protocol-tabs">
+            <button class="protocol-tab active" data-protocol="webrtc" onclick="switchProtocol('webrtc')">WebRTC</button>
+            <button class="protocol-tab" data-protocol="flv" onclick="switchProtocol('flv')">HTTP-FLV</button>
+            <button class="protocol-tab" data-protocol="hls" onclick="switchProtocol('hls')">HLS</button>
+        </div>
+
+        <div class="input-group">
+            <label for="serverIp">SRS服务器:</label>
+            <input type="text" id="serverIp" value="192.168.116.1" placeholder="如: 192.168.1.10">
+        </div>
+        <div class="input-group">
+            <label for="app">应用名:</label>
+            <input type="text" id="app" value="live" placeholder="默认live">
+        </div>
+        <div class="input-group">
+            <label for="stream">流名称:</label>
+            <input type="text" id="stream" value="livestream" placeholder="默认livestream">
+        </div>
+
+        <div class="buttons">
+            <button id="playBtn" onclick="startPlay()">开始播放</button>
+            <button id="stopBtn" class="stop" onclick="stopPlay()" disabled>停止播放</button>
+        </div>
+    </div>
+
+    <div id="status" class="status info">准备就绪</div>
+
+    <video id="video" controls autoplay playsinline></video>
+
+    <div class="tips">
+        <h4>📌 使用提示</h4>
+        <ul>
+            <li><strong>WebRTC</strong>: 延迟最低，远程访问需要 HTTPS</li>
+            <li><strong>HTTP-FLV</strong>: 低延迟，兼容性好</li>
+            <li><strong>HLS</strong>: 延迟较高，兼容性最好（需等待约10秒）</li>
+            <li><strong>SRS配置</strong>: 使用 conf/srs.conf 或 conf/hls.conf 或 conf/http.flv.live.conf</li>
+        </ul>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@1.4.12/dist/hls.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flv.js@1.6.2/dist/flv.min.js"></script>
+    <script>
+        let currentProtocol = 'webrtc';
+        let player = null;
+        let pc = null;
+
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        function switchProtocol(protocol) {
+            currentProtocol = protocol;
+            document.querySelectorAll('.protocol-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-protocol="${protocol}"]`).classList.add('active');
+            stopPlay();
+        }
+
+        function cleanUp() {
+            if (player) {
+                try {
+                    player.pause();
+                    player.unload();
+                    player.detachMediaElement();
+                    player.destroy();
+                } catch (e) {}
+                player = null;
+            }
+            if (pc) {
+                pc.close();
+                pc = null;
+            }
+            const video = document.getElementById('video');
+            video.srcObject = null;
+            video.src = '';
+        }
+
+        async function startPlay() {
+            const serverIp = document.getElementById('serverIp').value;
+            const app = document.getElementById('app').value;
+            const stream = document.getElementById('stream').value;
+
+            if (!serverIp || !stream) {
+                showStatus('请填写完整的播放信息', 'error');
+                return;
+            }
+
+            cleanUp();
+            document.getElementById('playBtn').disabled = true;
+
+            try {
+                if (currentProtocol === 'webrtc') {
+                    await playWebRTC(serverIp, app, stream);
+                } else if (currentProtocol === 'flv') {
+                    playFLV(serverIp, app, stream);
+                } else if (currentProtocol === 'hls') {
+                    playHLS(serverIp, app, stream);
+                }
+            } catch (error) {
+                showStatus(`错误: ${error.message}`, 'error');
+                console.error(error);
+                document.getElementById('playBtn').disabled = false;
+            }
+        }
+
+        async function playWebRTC(serverIp, app, stream) {
+            showStatus('正在创建 WebRTC 连接...', 'info');
+
+            pc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+
+            pc.ontrack = (evt) => {
+                const video = document.getElementById('video');
+                video.srcObject = evt.streams[0];
+                showStatus('正在播放 WebRTC', 'success');
+                document.getElementById('stopBtn').disabled = false;
+            };
+
+            pc.addTransceiver('audio', { direction: 'recvonly' });
+            pc.addTransceiver('video', { direction: 'recvonly' });
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            const whepUrl = `http://${serverIp}:1985/rtc/v1/whep/?app=${app}&stream=${stream}`;
+
+            const response = await fetch(whepUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/sdp' },
+                body: offer.sdp
+            });
+
+            if (!response.ok) {
+                throw new Error(`WHEP 请求失败: ${response.status}`);
+            }
+
+            const answerSdp = await response.text();
+            await pc.setRemoteDescription({ type: 'answer', sdp: answerSdp });
+        }
+
+        function playFLV(serverIp, app, stream) {
+            if (!flvjs.isSupported()) {
+                throw new Error('当前浏览器不支持 flv.js');
+            }
+
+            showStatus('正在加载 HTTP-FLV 流...', 'info');
+
+            const videoElement = document.getElementById('video');
+            const flvUrl = `http://${serverIp}:8080/${app}/${stream}.flv`;
+
+            player = flvjs.createPlayer({
+                type: 'flv',
+                url: flvUrl
+            });
+
+            player.attachMediaElement(videoElement);
+            player.load();
+
+            showStatus('正在播放 HTTP-FLV', 'success');
+            document.getElementById('stopBtn').disabled = false;
+        }
+
+        function playHLS(serverIp, app, stream) {
+            const videoElement = document.getElementById('video');
+
+            if (Hls.isSupported()) {
+                showStatus('正在加载 HLS 流...', 'info');
+
+                const m3u8Url = `http://${serverIp}:8080/${app}/${stream}.m3u8`;
+
+                player = new Hls();
+                player.loadSource(m3u8Url);
+                player.attachMedia(videoElement);
+
+                player.on(Hls.Events.MANIFEST_PARSED, () => {
+                    videoElement.play();
+                    showStatus('正在播放 HLS (请等待约10秒)', 'success');
+                    document.getElementById('stopBtn').disabled = false;
+                });
+            } else if (videoElement.canPlayType('application/vnd.apple.mpegurl')) {
+                const m3u8Url = `http://${serverIp}:8080/${app}/${stream}.m3u8`;
+                videoElement.src = m3u8Url;
+                videoElement.addEventListener('loadedmetadata', () => {
+                    videoElement.play();
+                    showStatus('正在播放 HLS (Safari)', 'success');
+                    document.getElementById('stopBtn').disabled = false;
+                });
+            } else {
+                throw new Error('当前浏览器不支持 HLS');
+            }
+        }
+
+        function stopPlay() {
+            cleanUp();
+            showStatus('已停止播放', 'info');
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+        }
+
+        window.addEventListener('beforeunload', stopPlay);
+    </script>
+</body>
+</html>

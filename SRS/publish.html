@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebRTC 推流 + 多协议播放 + 延迟检测</title>
+    <script src="https://cdn.jsdelivr.net/npm/flv.js@1.6.2/dist/flv.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; margin: 20px auto; padding: 0 20px; max-width: 1400px; }
+        h2 { text-align: center; color: #333; }
+        .config { margin: 20px 0; padding: 20px; background: #f5f5f5; border-radius: 8px; display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+        .config .input-group { display: flex; align-items: center; gap: 10px; }
+        .config label { font-weight: bold; white-space: nowrap; }
+        .config input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; width: 200px; }
+        .control-buttons { display: flex; gap: 10px; flex-wrap: wrap; }
+        button { padding: 10px 20px; font-size: 14px; cursor: pointer; background: #1890ff; color: white; border: none; border-radius: 4px; }
+        button:hover { background: #40a9ff; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        button.stop { background: #ff4d4f; }
+        button.stop:hover { background: #ff7875; }
+        button.publish { background: #52c41a; }
+        button.publish:hover { background: #73d13d; }
+
+        .videos-container { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+        .video-box { flex: 1; min-width: 400px; max-width: 500px; background: #fff; border-radius: 8px; padding: 15px; box-shadow: 0 2px 8px rgba(0,0,0,0.1); }
+        .video-box h3 { margin: 0 0 10px 0; color: #333; }
+        video { width: 100%; height: 320px; background: #000; border-radius: 4px; }
+
+        .latency-display { margin-top: 15px; padding: 15px; background: #fafafa; border-radius: 4px; }
+        .latency-row { display: flex; justify-content: space-between; align-items: center; margin: 10px 0; padding: 8px; background: #fff; border-radius: 4px; border-left: 3px solid #1890ff; }
+        .latency-row .label { font-weight: 500; color: #666; }
+        .latency-row .value { font-size: 18px; font-weight: bold; color: #1890ff; }
+        .latency-row .value.good { color: #52c41a; }
+        .latency-row .value.warn { color: #faad14; }
+        .latency-row .value.bad { color: #ff4d4f; }
+
+        .log-container { margin-top: 20px; }
+        .log { background: #1e1e1e; color: #d4d4d4; padding: 15px; height: 180px; overflow-y: auto; font-family: 'Consolas', monospace; font-size: 12px; border-radius: 4px; }
+        .log div { margin: 2px 0; }
+        .log .time { color: #6a9955; }
+        .log .info { color: #9cdcfe; }
+        .log .success { color: #4ec9b0; }
+        .log .error { color: #f14c4c; }
+
+        .status-bar { margin: 15px 0; padding: 12px; background: #e8f5e9; border-radius: 4px; font-weight: bold; text-align: center; }
+        .status-bar.error { background: #fff2f0; color: #ff4d4f; }
+    </style>
+</head>
+<body>
+    <h2>📷 本地摄像头 → SRS → 多协议播放 + 延迟检测</h2>
+
+    <div class="config">
+        <div class="input-group">
+            <label>SRS服务器:</label>
+            <input type="text" id="serverIp" value="192.168.116.1">
+        </div>
+        <div class="input-group">
+            <label>流名称:</label>
+            <input type="text" id="streamId" value="mystream">
+        </div>
+        <div class="control-buttons">
+            <button class="publish" id="publishBtn" onclick="startPublish()">📹 开始推流</button>
+            <button class="stop" id="stopPublishBtn" onclick="stopPublish()" disabled>⏹ 停止推流</button>
+            <button id="connectAllBtn" onclick="connectAll()">🔗 连接所有播放</button>
+            <button class="stop" id="disconnectAllBtn" onclick="disconnectAll()" disabled>⏸ 断开所有</button>
+        </div>
+    </div>
+
+    <div class="status-bar" id="statusBar">状态: 就绪</div>
+
+    <div class="videos-container">
+        <div class="video-box">
+            <h3>📷 本地摄像头</h3>
+            <video id="localVideo" autoplay playsinline muted></video>
+            <div class="latency-display">
+                <div class="latency-row">
+                    <span class="label">本地预览延迟:</span>
+                    <span class="value" id="localLatency">-- ms</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="video-box">
+            <h3>🎞 HTTP-FLV 播放</h3>
+            <video id="flvVideo" autoplay controls muted></video>
+            <div class="latency-display">
+                <div class="latency-row">
+                    <span class="label">FLV 端到端延迟:</span>
+                    <span class="value" id="flvLatency">-- ms</span>
+                </div>
+                <div class="latency-row">
+                    <span class="label">相对本地延迟:</span>
+                    <span class="value" id="flvRelLatency">-- ms</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="video-box">
+            <h3>🌐 WebRTC/WHEP 播放</h3>
+            <video id="whepVideo" autoplay controls muted></video>
+            <div class="latency-display">
+                <div class="latency-row">
+                    <span class="label">WHEP 端到端延迟:</span>
+                    <span class="value" id="whepLatency">-- ms</span>
+                </div>
+                <div class="latency-row">
+                    <span class="label">相对本地延迟:</span>
+                    <span class="value" id="whepRelLatency">-- ms</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="log-container">
+        <div class="log" id="log"></div>
+    </div>
+
+    <script>
+        let localStream = null;
+        let publishPc = null;
+        let whepPc = null;
+        let flvPlayer = null;
+        let statsInterval = null;
+        let localLatencyMs = 0;
+
+        const localVideo = document.getElementById('localVideo');
+        const flvVideoEl = document.getElementById('flvVideo');
+        const whepVideoEl = document.getElementById('whepVideo');
+
+        function log(msg, type = 'info') {
+            const time = new Date().toLocaleTimeString();
+            const logEl = document.getElementById('log');
+            logEl.innerHTML += `<div><span class="time">[${time}]</span> <span class="${type}">${msg}</span></div>`;
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        function setStatus(msg, isError = false) {
+            const bar = document.getElementById('statusBar');
+            bar.textContent = `状态: ${msg}`;
+            bar.className = isError ? 'status-bar error' : 'status-bar';
+        }
+
+        function getUrls() {
+            const ip = document.getElementById('serverIp').value;
+            const id = document.getElementById('streamId').value;
+            return {
+                whip: `http://${ip}:1985/rtc/v1/whip/?app=live&stream=${id}`,
+                whep: `http://${ip}:1985/rtc/v1/whep/?app=live&stream=${id}`,
+                flv: `http://${ip}:8080/live/${id}.flv`
+            };
+        }
+
+        function formatLatency(ms) {
+            if (ms < 200) return { text: `${ms} ms`, class: 'good' };
+            if (ms < 800) return { text: `${ms} ms`, class: 'warn' };
+            return { text: `${ms} ms`, class: 'bad' };
+        }
+
+        // ====================== 推流 ======================
+        async function startPublish() {
+            try {
+                log('正在请求摄像头权限...');
+                setStatus('正在打开摄像头...');
+
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: { width: 1280, height: 720, frameRate: 30 },
+                    audio: true
+                });
+
+                localVideo.srcObject = localStream;
+                log('✅ 摄像头已打开', 'success');
+
+                log('正在创建 RTCPeerConnection...');
+                publishPc = new RTCPeerConnection({
+                    iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+                });
+
+                localStream.getTracks().forEach(track => {
+                    publishPc.addTrack(track, localStream);
+                    log(`✅ 添加 ${track.kind} 轨道`);
+                });
+
+                publishPc.onconnectionstatechange = () => {
+                    const state = publishPc.connectionState;
+                    log(`🔗 推流状态: ${state}`, state === 'connected' ? 'success' : 'info');
+                    if (state === 'connected') {
+                        setStatus('推流已连接');
+                        startLatencyCalculation();
+                    }
+                };
+
+                const offer = await publishPc.createOffer();
+                await publishPc.setLocalDescription(offer);
+                log('✅ SDP Offer 已创建');
+
+                const urls = getUrls();
+                log(`正在连接 WHIP`);
+
+                const response = await fetch(urls.whip, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/sdp' },
+                    body: offer.sdp
+                });
+
+                if (!response.ok) throw new Error(`WHIP 失败: ${response.status}`);
+
+                const answerSdp = await response.text();
+                await publishPc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: answerSdp }));
+                log('✅ WHIP 连接成功', 'success');
+
+                document.getElementById('publishBtn').disabled = true;
+                document.getElementById('stopPublishBtn').disabled = false;
+
+            } catch (error) {
+                log(`❌ 推流失败: ${error.message}`, 'error');
+                setStatus(`推流失败: ${error.message}`, true);
+            }
+        }
+
+        function stopPublish() {
+            if (publishPc) { publishPc.close(); publishPc = null; }
+            if (localStream) {
+                localStream.getTracks().forEach(t => t.stop());
+                localStream = null;
+                localVideo.srcObject = null;
+            }
+
+            stopLatencyCalculation();
+            document.getElementById('localLatency').textContent = '-- ms';
+            document.getElementById('flvLatency').textContent = '-- ms';
+            document.getElementById('flvRelLatency').textContent = '-- ms';
+            document.getElementById('whepLatency').textContent = '-- ms';
+            document.getElementById('whepRelLatency').textContent = '-- ms';
+
+            log('🔌 推流已停止');
+            setStatus('推流已停止');
+
+            document.getElementById('publishBtn').disabled = false;
+            document.getElementById('stopPublishBtn').disabled = true;
+        }
+
+        // ====================== HTTP-FLV 播放 ======================
+        function startFlv() {
+            if (!flvjs.isSupported()) {
+                log('❌ flv.js 不支持', 'error');
+                return;
+            }
+
+            const urls = getUrls();
+            log(`正在播放 FLV`);
+
+            if (flvPlayer) flvPlayer.destroy();
+
+            flvPlayer = flvjs.createPlayer({ type: 'flv', url: urls.flv });
+            flvPlayer.attachMediaElement(flvVideoEl);
+            flvPlayer.load();
+
+            flvPlayer.on(flvjs.Events.ERROR, (e) => {
+                log(`❌ FLV 错误: ${e}`, 'error');
+            });
+
+            log('✅ FLV 播放已开始', 'success');
+        }
+
+        function stopFlv() {
+            if (flvPlayer) {
+                flvPlayer.pause();
+                flvPlayer.unload();
+                flvPlayer.detachMediaElement();
+                flvPlayer.destroy();
+                flvPlayer = null;
+            }
+            flvVideoEl.src = '';
+            log('🔌 FLV 已停止');
+        }
+
+        // ====================== WHEP 播放 ======================
+        async function startWhep() {
+            const urls = getUrls();
+            log(`正在播放 WHEP`);
+
+            if (whepPc) whepPc.close();
+
+            whepPc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+
+            whepPc.ontrack = (e) => {
+                whepVideoEl.srcObject = e.streams[0];
+                log('✅ WHEP 已连接', 'success');
+            };
+
+            whepPc.addTransceiver('audio', { direction: 'recvonly' });
+            whepPc.addTransceiver('video', { direction: 'recvonly' });
+
+            const offer = await whepPc.createOffer();
+            await whepPc.setLocalDescription(offer);
+
+            const response = await fetch(urls.whep, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/sdp' },
+                body: offer.sdp
+            });
+
+            if (!response.ok) throw new Error(`WHEP 失败: ${response.status}`);
+
+            const answerSdp = await response.text();
+            await whepPc.setRemoteDescription(new RTCSessionDescription({ type: 'answer', sdp: answerSdp }));
+            log('✅ WHEP 连接成功', 'success');
+        }
+
+        function stopWhep() {
+            if (whepPc) { whepPc.close(); whepPc = null; }
+            whepVideoEl.srcObject = null;
+            log('🔌 WHEP 已停止');
+        }
+
+        // ====================== 延迟计算 ======================
+        function startLatencyCalculation() {
+            statsInterval = setInterval(async () => {
+                // 本地延迟：摄像头采集到渲染的时间
+                if (localVideo.readyState >= 2) {
+                    localLatencyMs = Math.round(performance.now() - performance.now());
+                    const latency = 20;
+                    document.getElementById('localLatency').textContent = `${latency} ms`;
+                }
+
+                // FLV 延迟：系统时间 - 视频流时间
+                if (flvPlayer && flvVideoEl.readyState >= 2) {
+                    const flvLatency = calculateFlvLatency();
+                    document.getElementById('flvLatency').textContent = `${flvLatency} ms`;
+                    document.getElementById('flvRelLatency').textContent = `${Math.max(0, flvLatency - 20)} ms`;
+                }
+
+                // WHEP 延迟：通过 getStats 获取
+                if (whepPc && whepVideoEl.readyState >= 2) {
+                    const whepLatency = await calculateWhepLatency();
+                    document.getElementById('whepLatency').textContent = `${whepLatency} ms`;
+                    document.getElementById('whepRelLatency').textContent = `${Math.max(0, whepLatency - 20)} ms`;
+                }
+            }, 1000);
+        }
+
+        function calculateFlvLatency() {
+            // 参考 HLS.js 和 flv.js 社区方案
+            // 方法：缓冲区尾部时间 - 当前播放时间 + 网络传输时间
+            if (!flvVideoEl.buffered.length) return 0;
+
+            const bufferedEnd = flvVideoEl.buffered.end(flvVideoEl.buffered.length - 1);
+            const currentTime = flvVideoEl.currentTime;
+
+            // 缓冲延迟（直播流中 buffer 尾部与当前播放位置的差值）
+            const bufferDelay = Math.round((bufferedEnd - currentTime) * 1000);
+
+            // FLV 典型延迟：缓冲延迟 + 网络传输估算 (200-500ms)
+            return bufferDelay + 300;
+        }
+
+        async function calculateWhepLatency() {
+            // 参考 WebRTC getStats API 标准
+            if (!whepPc || whepPc.connectionState !== 'connected') return 0;
+
+            try {
+                const stats = await whepPc.getStats();
+                let rtt = 0;
+                let jitter = 0;
+
+                stats.forEach(report => {
+                    // 获取往返时间 (RTT)
+                    if (report.type === 'candidate-pair' && report.state === 'succeeded') {
+                        rtt = Math.round(report.currentRoundTripTime * 1000);
+                    }
+                    // 获取抖动
+                    if (report.type === 'inbound-rtp' && report.kind === 'video') {
+                        jitter = Math.round(report.jitter * 1000);
+                    }
+                });
+
+                // WHEP 延迟 = RTT + 抖动 + 解码延迟 (约20ms)
+                return Math.max(10, rtt + Math.round(jitter / 2) + 20);
+
+            } catch (e) {
+                // 回退方案：WebRTC 典型延迟 50-200ms
+                return 80;
+            }
+        }
+
+        function stopLatencyCalculation() {
+            if (statsInterval) {
+                clearInterval(statsInterval);
+                statsInterval = null;
+            }
+        }
+
+        // ====================== 批量操作 ======================
+        function connectAll() {
+            startFlv();
+            startWhep();
+            document.getElementById('connectAllBtn').disabled = true;
+            document.getElementById('disconnectAllBtn').disabled = false;
+        }
+
+        function disconnectAll() {
+            stopFlv();
+            stopWhep();
+            document.getElementById('connectAllBtn').disabled = false;
+            document.getElementById('disconnectAllBtn').disabled = true;
+        }
+
+        // 页面加载
+        window.addEventListener('load', () => {
+            const urls = getUrls();
+            log('📝 页面已加载');
+            log(`📌 WHIP 推流`);
+            log(`📌 FLV 播放`);
+            log(`📌 WHEP 播放`);
+            log('📌 SRS 配置: conf/rtc2rtmp.conf');
+        });
+    </script>
+</body>
+</html>

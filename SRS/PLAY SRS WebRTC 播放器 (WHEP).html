@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SRS WebRTC 播放器</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 0 20px;
+        }
+        .controls {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f5f5f5;
+            border-radius: 5px;
+        }
+        .input-group {
+            margin: 10px 0;
+        }
+        .input-group label {
+            display: inline-block;
+            width: 100px;
+            font-weight: bold;
+        }
+        .input-group input {
+            width: 400px;
+            padding: 5px;
+        }
+        button {
+            padding: 10px 20px;
+            margin-right: 10px;
+            background: #1890ff;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #40a9ff;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        button.stop {
+            background: #ff4d4f;
+        }
+        button.stop:hover {
+            background: #ff7875;
+        }
+        #video {
+            width: 100%;
+            max-width: 800px;
+            background: #000;
+            margin-top: 20px;
+        }
+        .status {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 3px;
+        }
+        .status.success {
+            background: #f6ffed;
+            color: #52c41a;
+        }
+        .status.error {
+            background: #fff2f0;
+            color: #ff4d4f;
+        }
+        .status.info {
+            background: #e6f7ff;
+            color: #1890ff;
+        }
+    </style>
+</head>
+<body>
+    <h2>SRS WebRTC 播放器 (WHEP)</h2>
+    
+    <div class="controls">
+        <div class="input-group">
+            <label for="serverIp">SRS服务器:</label>
+            <input type="text" id="serverIp" value="localhost" placeholder="如: 192.168.1.10">
+        </div>
+        <div class="input-group">
+            <label for="apiPort">API端口:</label>
+            <input type="text" id="apiPort" value="1985" placeholder="默认1985">
+        </div>
+        <div class="input-group">
+            <label for="app">应用名:</label>
+            <input type="text" id="app" value="live" placeholder="默认live">
+        </div>
+        <div class="input-group">
+            <label for="stream">流名称:</label>
+            <input type="text" id="stream" value="livestream" placeholder="默认livestream">
+        </div>
+        <button id="playBtn" onclick="startPlay()">开始播放</button>
+        <button id="stopBtn" class="stop" onclick="stopPlay()" disabled>停止播放</button>
+    </div>
+
+    <div id="status" class="status info">准备就绪</div>
+    
+    <video id="video" controls autoplay playsinline></video>
+
+    <script>
+        let pc = null;
+
+        function showStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        async function startPlay() {
+            const serverIp = document.getElementById('serverIp').value;
+            const apiPort = document.getElementById('apiPort').value;
+            const app = document.getElementById('app').value;
+            const stream = document.getElementById('stream').value;
+
+            if (!serverIp || !stream) {
+                showStatus('请填写完整的播放信息', 'error');
+                return;
+            }
+
+            try {
+                showStatus('正在创建 WebRTC 连接...', 'info');
+                document.getElementById('playBtn').disabled = true;
+
+                pc = new RTCPeerConnection({
+                    iceServers: [
+                        { urls: 'stun:stun.l.google.com:19302' }
+                    ]
+                });
+
+                pc.ontrack = (evt) => {
+                    const video = document.getElementById('video');
+                    video.srcObject = evt.streams[0];
+                    showStatus('正在播放...', 'success');
+                };
+
+                pc.oniceconnectionstatechange = () => {
+                    if (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'disconnected') {
+                        showStatus(`连接状态: ${pc.iceConnectionState}`, 'error');
+                    }
+                };
+
+                pc.addTransceiver('audio', { direction: 'recvonly' });
+                pc.addTransceiver('video', { direction: 'recvonly' });
+
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+
+                const whepUrl = `http://${serverIp}:${apiPort}/rtc/v1/whep/?app=${app}&stream=${stream}`;
+                
+                const response = await fetch(whepUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/sdp'
+                    },
+                    body: offer.sdp
+                });
+
+                if (!response.ok) {
+                    throw new Error(`WHEP 请求失败: ${response.status} ${response.statusText}`);
+                }
+
+                const answerSdp = await response.text();
+                await pc.setRemoteDescription({
+                    type: 'answer',
+                    sdp: answerSdp
+                });
+
+                showStatus('WebRTC 连接成功', 'success');
+                document.getElementById('stopBtn').disabled = false;
+
+            } catch (error) {
+                showStatus(`错误: ${error.message}`, 'error');
+                console.error('WebRTC 播放错误:', error);
+                document.getElementById('playBtn').disabled = false;
+            }
+        }
+
+        function stopPlay() {
+            if (pc) {
+                pc.close();
+                pc = null;
+            }
+            
+            const video = document.getElementById('video');
+            video.srcObject = null;
+            
+            showStatus('已停止播放', 'info');
+            document.getElementById('playBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+        }
+
+        window.addEventListener('beforeunload', stopPlay);
+    </script>
+</body>
+</html>

@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>本地推流 + SRS播放 延迟对比</title>
+    <style>
+        .container {
+            display: flex;
+            gap: 20px;
+            margin-top: 20px;
+        }
+        .video-box {
+            text-align: center;
+        }
+        video {
+            width: 480px;
+            height: 270px;
+            border: 2px solid #ccc;
+            background: #000;
+        }
+        #startBtn {
+            padding: 12px 24px;
+            font-size: 16px;
+            cursor: pointer;
+            background: #07c;
+            color: white;
+            border: none;
+            border-radius: 6px;
+        }
+        h3 {
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+    <h2>本地摄像头推流到 SRS + 延迟对比</h2>
+    <button id="startBtn">打开摄像头并开始推流</button>
+
+    <div class="container">
+        <div class="video-box">
+            <h3>本地预览（0延迟）</h3>
+            <video id="localVideo" autoplay muted playsinline></video>
+        </div>
+        <div class="video-box">
+            <h3>SRS 播放（网络延迟）</h3>
+            <video id="srsVideo" autoplay muted playsinline></video>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/flv.js@1.6.2/dist/flv.min.js"></script>
+    <script>
+        // ===================== 配置 =====================
+        const SRS_WEBRTC_URL = "webrtc://localhost:8088/live/livestream";
+        const SRS_FLV_PLAY_URL = "http://localhost:8080/live/livestream.flv";
+        // =================================================
+
+        let pc = null;
+        const startBtn = document.getElementById('startBtn');
+        const localVideo = document.getElementById('localVideo');
+        const srsVideo = document.getElementById('srsVideo');
+
+        startBtn.onclick = async () => {
+            startBtn.disabled = true;
+            startBtn.innerText = "推流中...";
+
+            try {
+                // 1. 打开摄像头
+                const mediaStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+
+                // 2. 本地预览
+                localVideo.srcObject = mediaStream;
+
+                // 3. 推流到 SRS
+                await publishToSRS(mediaStream);
+
+                // 4. 播放 SRS 流（延迟对比）
+                playSrsStream();
+
+                startBtn.innerText = "✅ 推流 & 播放成功";
+            } catch (e) {
+                alert("错误：" + e.message);
+                startBtn.disabled = false;
+            }
+        };
+
+        // 推流到 SRS
+        async function publishToSRS(mediaStream) {
+            pc = new RTCPeerConnection({
+                iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+            });
+
+            mediaStream.getTracks().forEach(track => {
+                pc.addTrack(track, mediaStream);
+            });
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            const res = await fetch("http://localhost:1985/rtc/v1/publish/", {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    streamurl: SRS_WEBRTC_URL,
+                    sdp: offer.sdp
+                })
+            });
+
+            const data = await res.json();
+            await pc.setRemoteDescription(new RTCPeerDescription({
+                type: 'answer',
+                sdp: data.sdp
+            }));
+        }
+
+        // 播放 SRS 流（flv.js 低延迟播放）
+        function playSrsStream() {
+            if (flvjs.isSupported()) {
+                const flvPlayer = flvjs.createPlayer({
+                    type: 'flv',
+                    url: SRS_FLV_PLAY_URL,
+                    isLive: true,
+                    enableWorker: true,
+                    lazyLoad: false,
+                    deferLoadAfterVideoEnough: false
+                });
+
+                flvPlayer.attachMediaElement(srsVideo);
+                flvPlayer.load();
+                flvPlayer.play();
+            }
+        }
+    </script>
+</body>
+</html>
