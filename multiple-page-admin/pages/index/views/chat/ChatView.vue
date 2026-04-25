@@ -1,5 +1,6 @@
 <template>
   <div class="chat-view">
+    <!-- 侧边栏 -->
     <div class="sidebar" :class="{ show: sidebarStore.sidebarOpen }" ref="sidebarRef">
       <div class="sidebar-content">
         <div class="product-header">
@@ -82,7 +83,9 @@
       </div>
     </div>
 
+    <!-- 主聊天区域 -->
     <div class="main-wrapper">
+      <!-- 顶部导航 -->
       <div class="top-nav">
         <div class="nav-left">
           <button class="menu-btn" @click="toggleSidebar">
@@ -98,9 +101,93 @@
         </button>
       </div>
 
-      <div class="chat-container" ref="chatContainer"></div>
+      <!-- 消息列表区域 - 使用 v-for 响应式渲染，不再操作 DOM -->
+      <div class="chat-container" :class="{ show: hasMessages }" ref="chatContainerRef">
+        <!-- 骨架屏 -->
+        <div v-if="loadingHistory" class="skeleton-wrapper">
+          <div class="skeleton-message skeleton-bot"></div>
+          <div class="skeleton-message skeleton-user"></div>
+          <div class="skeleton-message skeleton-bot"></div>
+          <div class="skeleton-message skeleton-user"></div>
+        </div>
 
-      <div class="main-content" ref="emptyState">
+        <!-- 消息列表 - 核心：使用 messageList 响应式数据 + v-for 渲染 -->
+        <div
+          v-for="msg in messageList"
+          :key="msg.id"
+          class="message-wrapper"
+          :class="msg.type === 'user' ? 'message-user' : 'message-bot'"
+        >
+          <!-- 用户消息 -->
+          <template v-if="msg.type === 'user'">
+            <div class="message-bubble">{{ msg.textContent }}</div>
+          </template>
+
+          <!-- AI 助手消息 -->
+          <template v-else>
+            <div class="ai-message-wrapper">
+              <!-- 思考内容折叠面板 -->
+              <div v-if="msg.reasoningContent || msg.status === 'streaming'" class="collapsible-panel thinking-panel">
+                <div class="collapsible-header" @click="toggleCollapsed(msg, 'thinking')">
+                  <i class="fa-solid fa-lightbulb"></i>
+                  <span class="collapsible-title">{{ msg.thinkingFinished ? '已完成思考' : '思考中...' }}</span>
+                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'thinking') }"></i>
+                </div>
+                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'thinking')">
+                  <div class="reasoning-text">{{ msg.reasoningContent || '' }}</div>
+                </div>
+              </div>
+
+              <!-- 工具调用折叠面板列表 -->
+              <div
+                v-for="(tool, idx) in msg.toolCalls"
+                :key="'tool-' + idx"
+                class="collapsible-panel tool-panel"
+              >
+                <div class="collapsible-header" @click="toggleCollapsed(msg, 'tool', idx)">
+                  <i class="fa-solid fa-wrench"></i>
+                  <span class="collapsible-title">已调用工具: {{ tool.function?.name || 'unknown' }}</span>
+                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'tool', idx) }"></i>
+                </div>
+                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'tool', idx)">
+                  <pre>{{ tool.function?.arguments || '' }}</pre>
+                </div>
+              </div>
+
+              <!-- 工具结果折叠面板列表 -->
+              <div
+                v-for="(result, idx) in msg.toolResults"
+                :key="'result-' + idx"
+                class="collapsible-panel tool-result-panel"
+              >
+                <div class="collapsible-header" @click="toggleCollapsed(msg, 'result', idx)">
+                  <i class="fa-solid fa-circle-check"></i>
+                  <span class="collapsible-title">工具结果: {{ result.name || 'unknown' }}</span>
+                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'result', idx) }"></i>
+                </div>
+                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'result', idx)">
+                  <pre>{{ typeof result.responseData === 'string' ? result.responseData : JSON.stringify(result.responseData, null, 2) }}</pre>
+                </div>
+              </div>
+
+              <!-- AI 正式回复内容（Markdown 渲染） -->
+              <div
+                class="reply-content markdown-body"
+                v-if="msg.textContent"
+                v-html="renderMarkdown(msg.textContent)"
+              ></div>
+
+              <!-- 流式加载中状态 -->
+              <div v-if="msg.status === 'streaming' && !msg.textContent && !msg.reasoningContent" class="loading-dots">
+                <span></span><span></span><span></span>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- 空状态欢迎页 -->
+      <div class="main-content" ref="emptyState" :class="{ hide: hasMessages }">
         <svg class="empty-icon" viewBox="0 0 24 24" fill="currentColor">
           <path d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z"></path>
           <path d="M18 4L18.5 6L20 6.5L18.5 7L18 9L17.5 7L16 6.5L17.5 6L18 4Z"></path>
@@ -110,6 +197,7 @@
         <div class="welcome-desc">你可以继续之前的对话，也可以开始新的对话。</div>
       </div>
 
+      <!-- 输入区域 -->
       <div class="input-area">
         <div class="input-card" :class="{ focused: isInputFocused }">
           <div class="input-top">
@@ -165,16 +253,26 @@
 </template>
 
 <script setup>
+// ============================================================
+// 依赖引入
+// ============================================================
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useChatSidebarStore } from '../../stores/chatSidebar'
 import { chatApi } from '../../api/chat'
 import { ElMessageBox } from 'element-plus'
+import MarkdownIt from 'markdown-it'
+import hljs from 'highlight.js'
+import 'highlight.js/styles/github.css'
 
+// ============================================================
+// Ref 定义
+// ============================================================
 const router = useRouter()
 const sidebarStore = useChatSidebarStore()
 
-const chatContainer = ref(null)
+// DOM refs（旧有，保留用于兼容）
+const chatContainerRef = ref(null)
 const emptyState = ref(null)
 const inputBox = ref(null)
 const rightIcons = ref(null)
@@ -183,10 +281,12 @@ const isInputFocused = ref(false)
 const isRecording = ref(false)
 const hasText = ref(false)
 
+// 语音识别相关状态
 let speechRecognition = null
 let isRecordingActive = false
 let finalText = ''
 
+// 会话相关状态
 const currentThreadId = ref(null)
 const threads = ref([])
 const hasMessages = ref(false)
@@ -194,7 +294,52 @@ const tempThreadId = ref(null)
 const isTempIdUsed = ref(false)
 const thinkingEnabled = ref(false)
 const baiduBaikeEnabled = ref(false)
+const loadingHistory = ref(false)
 
+// ============================================================
+// 响应式消息列表 - 核心数据驱动方案
+// messageList 中每个元素结构：
+// {
+//   id: string,              // 唯一标识
+//   type: 'user' | 'assistant',
+//   textContent: string,     // 正式回复文本
+//   reasoningContent: string, // 思考内容
+//   thinkingFinished: boolean, // 思考是否完成
+//   toolCalls: Array,        // 工具调用列表
+//   toolResults: Array,      // 工具结果列表
+//   status: 'streaming' | 'finished',
+//   collapsedKeys: Set       // 折叠状态 Map，key 为 'thinking' | 'tool-{idx}' | 'result-{idx}'
+// }
+// ============================================================
+const messageList = ref([])
+
+let messageIdCounter = 0
+const generateMsgId = () => `msg-${++messageIdCounter}-${Date.now()}`
+
+// ============================================================
+// Markdown 渲染器初始化
+// ============================================================
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  typographer: true,
+  highlight(str, lang) {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return '<pre class="hljs"><code>' +
+          hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
+          '</code></pre>'
+      } catch (_) {}
+    }
+    return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>'
+  }
+})
+
+// ============================================================
+// 计算属性
+// ============================================================
+
+// 会话列表排序（置顶优先，按时间倒序）
 const sortedThreads = computed(() => {
   return [...threads.value].sort((a, b) => {
     if (a.pinned !== b.pinned) {
@@ -206,17 +351,138 @@ const sortedThreads = computed(() => {
   })
 })
 
+// 当前会话名称
 const currentThreadName = computed(() => {
   const thread = threads.value.find(t => t.id === currentThreadId.value)
   return thread ? thread.name : '新对话'
 })
 
-// 切换侧边栏
+// ============================================================
+// 工具函数
+// ============================================================
+
+/**
+ * 渲染 Markdown 文本为 HTML
+ * @param {string} text - 原始文本
+ * @returns {string} 渲染后的 HTML
+ */
+const renderMarkdown = (text) => {
+  if (!text) return ''
+  return md.render(text)
+}
+
+/**
+ * 切换折叠状态（Vue 响应式版本）
+ * @param {Object} msg - 消息对象
+ * @param {string} panelType - 面板类型：'thinking' | 'tool' | 'result'
+ * @param {number} panelIdx - 工具/结果面板索引
+ */
+const toggleCollapsed = (msg, panelType, panelIdx = 0) => {
+  let key = panelType === 'thinking' ? 'thinking' : `${panelType}-${panelIdx}`
+  if (!msg.collapsedKeys) {
+    msg.collapsedKeys = new Map()
+  }
+  console.log("toggleCollapsed", key, msg.collapsedKeys);
+  
+  const current = msg.collapsedKeys.get(key)
+  msg.collapsedKeys.set(key, !current)
+}
+
+/**
+ * 获取指定面板的折叠状态
+ * @param {Object} msg - 消息对象
+ * @param {string} panelType - 面板类型
+ * @param {number} panelIdx - 面板索引
+ * @returns {boolean} true 表示折叠，false 表示展开
+ */
+const getCollapsedState = (msg, panelType, panelIdx = 0) => {
+  const key = panelType === 'thinking' ? 'thinking' : `${panelType}-${panelIdx}`
+  if (!msg.collapsedKeys) {
+    msg.collapsedKeys = new Map()
+  }
+  const state = msg.collapsedKeys.get(key)
+  return state !== undefined ? state : true
+}
+
+/**
+ * 创建空的助手消息对象（用于流式更新）
+ * @returns {Object} 助手消息对象
+ */
+const createEmptyAssistantMsg = () => ({
+  id: generateMsgId(),
+  type: 'assistant',
+  textContent: '',
+  reasoningContent: '',
+  thinkingFinished: false,
+  toolCalls: [],
+  toolResults: [],
+  status: 'streaming',
+  collapsedKeys: new Map([['thinking', true]])
+})
+
+/**
+ * 根据 SSE event data 更新助手消息（响应式）
+ * @param {Object} msg - 助手消息对象
+ * @param {Object} data - SSE event data
+ */
+const updateAssistantMsg = (msg, data) => {
+  const { messageType } = data
+
+  if (messageType === 'ASSISTANT_STREAMING') {
+    // 更新思考内容
+    if (data.reasoningContent) {
+      msg.reasoningContent += data.reasoningContent
+    }
+    // 更新正式回复文本
+    if (data.textContent) {
+      msg.textContent += data.textContent
+            msg.thinkingFinished = true
+    }
+  } else if (messageType === 'ASSISTANT_FINISHED') {
+    // 完成状态
+    msg.status = 'finished'
+    if (data.textContent) {
+      msg.textContent += data.textContent
+    }
+    if (data.reasoningContent) {
+      msg.reasoningContent += data.reasoningContent
+      msg.thinkingFinished = true
+    }
+  } else if (messageType === 'TOOL_CALL') {
+    // 添加工具调用
+    if (data.toolCalls && data.toolCalls.length > 0) {
+      data.toolCalls.forEach((tc, idx) => {
+        msg.toolCalls.push(tc)
+        // 新工具面板默认折叠
+        msg.collapsedKeys.set(`tool-${msg.toolCalls.length - 1}`, true)
+      })
+    }
+  } else if (messageType === 'TOOL_RESULT') {
+    // 添加工具结果
+    if (data.toolResults && data.toolResults.length > 0) {
+      data.toolResults.forEach((tr, idx) => {
+        msg.toolResults.push(tr)
+        // 新结果面板默认折叠
+        msg.collapsedKeys.set(`result-${msg.toolResults.length - 1}`, true)
+      })
+    }
+  }
+}
+
+// ============================================================
+// 侧边栏与导航
+// ============================================================
+
+/**
+ * 切换侧边栏显示状态
+ */
 const toggleSidebar = () => {
   sidebarStore.toggle()
 }
 
-// 返回上一页
+/**
+ * 返回上一页或跳转首页
+ */
 const goBack = () => {
   if (window.history.length > 1) {
     router.back()
@@ -225,7 +491,13 @@ const goBack = () => {
   }
 }
 
-// 更新底部按钮显示状态
+// ============================================================
+// 输入框处理
+// ============================================================
+
+/**
+ * 更新发送按钮可见性
+ */
 const updateButtonVisibility = () => {
   const hasContent = inputBox.value.value.trim().length > 0
   hasText.value = hasContent
@@ -233,13 +505,44 @@ const updateButtonVisibility = () => {
   if (sendBtn.value) sendBtn.value.style.display = hasContent ? 'flex' : 'none'
 }
 
-// 处理输入变化
+/**
+ * 处理输入变化
+ */
 const handleInput = () => {
   autoResizeTextarea()
   updateButtonVisibility()
 }
 
-// 初始化语音识别
+/**
+ * 自动调整文本框高度
+ */
+const autoResizeTextarea = () => {
+  const textarea = inputBox.value
+  textarea.style.height = 'auto'
+  const maxHeight = 24 * 6
+  textarea.style.height = Math.min(textarea.scrollHeight, maxHeight) + 'px'
+  textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden'
+}
+
+/**
+ * 处理按键事件（Enter 发送，Shift+Enter 换行）
+ * @param {KeyboardEvent} e
+ */
+const handleKeypress = (e) => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+    e.preventDefault()
+    sendMessage()
+  }
+}
+
+// ============================================================
+// 语音识别
+// ============================================================
+
+/**
+ * 初始化语音识别
+ * @returns {SpeechRecognition|null}
+ */
 const initSpeechRecognition = () => {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
   if (!SpeechRecognition) return null
@@ -280,12 +583,16 @@ const initSpeechRecognition = () => {
   return recognition
 }
 
-// 切换录音状态
+/**
+ * 切换录音状态
+ */
 const toggleVoiceRecording = () => {
   isRecording.value ? stopRecording() : startRecording()
 }
 
-// 开始录音
+/**
+ * 开始录音
+ */
 const startRecording = () => {
   if (!speechRecognition) speechRecognition = initSpeechRecognition()
   if (!speechRecognition) {
@@ -305,7 +612,9 @@ const startRecording = () => {
   }
 }
 
-// 停止录音
+/**
+ * 停止录音
+ */
 const stopRecording = () => {
   isRecordingActive = false
   isRecording.value = false
@@ -318,48 +627,26 @@ const stopRecording = () => {
   if (inputBox.value.value.trim()) autoResizeTextarea()
 }
 
-// 自动调整文本框高度
-const autoResizeTextarea = () => {
-  const textarea = inputBox.value
-  textarea.style.height = 'auto'
-  const maxHeight = 24 * 6
-  textarea.style.height = Math.min(textarea.scrollHeight, maxHeight) + 'px'
-  textarea.style.overflowY = textarea.scrollHeight > maxHeight ? 'auto' : 'hidden'
+// ============================================================
+// 核心聊天功能
+// ============================================================
+
+/**
+ * 清空输入框
+ */
+const clearInput = () => {
+  inputBox.value.value = ''
+  inputBox.value.style.height = 'auto'
+  inputBox.value.style.overflowY = 'hidden'
+  hasText.value = false
+  finalText = ''
+  updateButtonVisibility()
 }
 
-// 处理按键事件
-const handleKeypress = (e) => {
-  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
-    e.preventDefault()
-    sendMessage()
-  }
-}
-
-// 发送消息
-const sendMessage = async () => {
-  stopRecording()
-  const text = inputBox.value.value.trim()
-  if (!text) return
-
-  await ensureThreadExists(text)
-  showChatInterface()
-  appendMsg(text, 'user')
-  clearInput()
-
-  const botMsg = appendMsg('', 'bot')
-  try {
-    const result = chatApi.streamChat(text, currentThreadId.value, { thinking: thinkingEnabled.value, baiduBaike: baiduBaikeEnabled.value })
-    for await (const chunk of result.stream()) {
-      botMsg.textContent += chunk
-      chatContainer.value.scrollTop = chatContainer.value.scrollHeight
-    }
-  } catch (error) {
-    console.error('Chat error:', error)
-    botMsg.textContent = '抱歉，发生了错误，请稍后重试。'
-  }
-}
-
-// 确保会话存在
+/**
+ * 确保会话存在（若尚未创建则创建）
+ * @param {string} text - 首条消息文本
+ */
 const ensureThreadExists = async (text) => {
   if (currentThreadId.value) return
   const usedId = tempThreadId.value
@@ -370,95 +657,154 @@ const ensureThreadExists = async (text) => {
   await loadThreads()
 }
 
-// 显示聊天界面
-const showChatInterface = () => {
-  emptyState.value.classList.add('hide')
-  chatContainer.value.classList.add('show')
+/**
+ * 发送消息（核心：响应式更新 messageList，不再操作 DOM）
+ */
+const sendMessage = async () => {
+  stopRecording()
+  const text = inputBox.value.value.trim()
+  if (!text) return
+
+  await ensureThreadExists(text)
   hasMessages.value = true
+  clearInput()
+
+  // 添加用户消息到列表
+  messageList.value.push({
+    id: generateMsgId(),
+    type: 'user',
+    textContent: text
+  })
+
+  // 创建空的助手消息对象用于流式更新
+  const assistantMsg = createEmptyAssistantMsg()
+  messageList.value.push(assistantMsg)
+
+  // 等待 DOM 更新后滚动到底部
+  await nextTick()
+  scrollToBottom()
+
+  try {
+    const result = chatApi.streamChat(text, currentThreadId.value, {
+      thinking: thinkingEnabled.value,
+      baiduBaike: baiduBaikeEnabled.value
+    })
+    for await (const data of result.stream()) {
+      updateAssistantMsg(assistantMsg, data)
+    }
+    assistantMsg.status = 'finished'
+  } catch (error) {
+    console.error('Chat error:', error)
+    assistantMsg.textContent = '抱歉，发生了错误，请稍后重试。'
+    assistantMsg.status = 'finished'
+  }
 }
 
-// 清空输入框
-const clearInput = () => {
-  inputBox.value.value = ''
-  inputBox.value.style.height = 'auto'
-  inputBox.value.style.overflowY = 'hidden'
-  hasText.value = false
-  finalText = ''
-  updateButtonVisibility()
+/**
+ * 滚动到底部
+ */
+const scrollToBottom = () => {
+  if (chatContainerRef.value) {
+    chatContainerRef.value.scrollTop = chatContainerRef.value.scrollHeight
+  }
 }
 
-// 添加消息到聊天区域
-const appendMsg = (content, role) => {
-  const div = document.createElement('div')
-  div.className = `message message-${role}`
-  div.textContent = content
-  chatContainer.value.appendChild(div)
-  chatContainer.value.scrollTop = chatContainer.value.scrollHeight
-  return div
-}
-
-// 加载会话列表
+/**
+ * 加载会话列表
+ */
 const loadThreads = async () => {
   threads.value = await chatApi.getThreads()
 }
 
-// 选择会话
+/**
+ * 选择会话并加载历史记录（核心：重构 messageList）
+ * @param {string} threadId - 会话 ID
+ */
 const selectThread = async (threadId) => {
   currentThreadId.value = threadId
   hasMessages.value = false
+  loadingHistory.value = true
 
-  chatContainer.value.innerHTML = ''
-  chatContainer.value.classList.add('show')
-  emptyState.value.classList.add('hide')
-  showSkeleton()
+  // 清空现有消息列表
+  messageList.value = []
 
   try {
     const history = await chatApi.getChatHistory(threadId)
-    hideSkeleton()
+    loadingHistory.value = false
+
     if (history && history.messages && history.messages.length > 0) {
+      // 将历史消息转换为 messageList 格式
       history.messages.forEach(msg => {
-        const role = msg.type?.toLowerCase() === 'user' ? 'user' : 'bot'
-        appendMsg(msg.content || '', role)
+        const mt = msg.messageType
+
+        // USER 类型
+        if (mt === 'USER') {
+          messageList.value.push({
+            id: generateMsgId(),
+            type: 'user',
+            textContent: msg.textContent || ''
+          })
+          return
+        }
+
+        // ASSISTANT / TOOL 类型 → 统一转换为 assistant 消息
+        if (mt === 'ASSISTANT' || mt === 'TOOL') {
+          const assistantMsg = createEmptyAssistantMsg()
+
+          // 填充文本内容
+          if (msg.textContent) {
+            assistantMsg.textContent = msg.textContent
+          }
+
+          // 填充思考内容
+          if (msg.reasoningContent) {
+            assistantMsg.reasoningContent = msg.reasoningContent
+            assistantMsg.thinkingFinished = true
+            assistantMsg.collapsedKeys.set('thinking', true)
+          }
+
+          // 填充工具调用
+          if (msg.toolCalls && msg.toolCalls.length > 0) {
+            msg.toolCalls.forEach((tc, idx) => {
+              assistantMsg.toolCalls.push(tc)
+              assistantMsg.collapsedKeys.set(`tool-${idx}`, true)
+            })
+          }
+
+          // 填充工具结果
+          if (msg.toolResults && msg.toolResults.length > 0) {
+            msg.toolResults.forEach((tr, idx) => {
+              assistantMsg.toolResults.push(tr)
+              assistantMsg.collapsedKeys.set(`result-${idx}`, true)
+            })
+          }
+
+          assistantMsg.status = 'finished'
+          messageList.value.push(assistantMsg)
+        }
       })
+
       hasMessages.value = true
-    } else {
-      emptyState.value.classList.remove('hide')
-      chatContainer.value.classList.remove('show')
+      await nextTick()
+      scrollToBottom()
     }
   } catch (error) {
     console.error('Failed to load chat history:', error)
-    hideSkeleton()
-    emptyState.value.classList.remove('hide')
-    chatContainer.value.classList.remove('show')
+    loadingHistory.value = false
   }
 }
 
-// 显示骨架屏
-const showSkeleton = () => {
-  chatContainer.value.innerHTML = `
-    <div class="skeleton-wrapper">
-      <div class="skeleton-message skeleton-bot"></div>
-      <div class="skeleton-message skeleton-user"></div>
-      <div class="skeleton-message skeleton-bot"></div>
-      <div class="skeleton-message skeleton-user"></div>
-    </div>
-  `
-}
+// ============================================================
+// 新建对话
+// ============================================================
 
-// 隐藏骨架屏
-const hideSkeleton = () => {
-  const skeleton = chatContainer.value.querySelector('.skeleton-wrapper')
-  if (skeleton) skeleton.remove()
-}
-
-// 创建新对话
+/**
+ * 创建新对话
+ */
 const createNewChat = async () => {
   if (currentThreadId.value) {
     const currentThread = threads.value.find(t => t.id === currentThreadId.value)
     if (currentThread && currentThread.name === '新对话' && !hasMessages.value) {
-      emptyState.value.classList.remove('hide')
-      chatContainer.value.classList.remove('show')
-      chatContainer.value.innerHTML = ''
       return
     }
     if (!isTempIdUsed.value) {
@@ -470,25 +816,36 @@ const createNewChat = async () => {
     }
   }
   hasMessages.value = false
-  emptyState.value.classList.remove('hide')
-  chatContainer.value.classList.remove('show')
-  chatContainer.value.innerHTML = ''
+  messageList.value = []
 }
 
-// 置顶会话
+// ============================================================
+// 会话管理操作
+// ============================================================
+
+/**
+ * 置顶/取消置顶会话
+ * @param {Object} thread
+ */
 const handlePin = async (thread) => {
   if (!thread) return
   await chatApi.togglePin(thread.id)
   await loadThreads()
 }
 
-// 分享会话
+/**
+ * 分享会话
+ * @param {Object} thread
+ */
 const handleShare = (thread) => {
   if (!thread) return
   alert('分享功能开发中...')
 }
 
-// 重命名会话
+/**
+ * 重命名会话
+ * @param {Object} thread
+ */
 const handleRename = async (thread) => {
   if (!thread) return
   try {
@@ -510,13 +867,19 @@ const handleRename = async (thread) => {
   } catch {}
 }
 
-// 举报会话
+/**
+ * 举报会话
+ * @param {Object} thread
+ */
 const handleReport = (thread) => {
   if (!thread) return
   alert('举报功能开发中...')
 }
 
-// 删除会话
+/**
+ * 删除会话
+ * @param {Object} thread
+ */
 const handleDelete = async (thread) => {
   if (!thread) return
   try {
@@ -529,9 +892,7 @@ const handleDelete = async (thread) => {
     if (currentThreadId.value === thread.id) {
       currentThreadId.value = null
       hasMessages.value = false
-      emptyState.value.classList.remove('hide')
-      chatContainer.value.classList.remove('show')
-      chatContainer.value.innerHTML = ''
+      messageList.value = []
       if (isTempIdUsed.value) {
         tempThreadId.value = await chatApi.getNewThreadId()
         isTempIdUsed.value = false
@@ -541,12 +902,20 @@ const handleDelete = async (thread) => {
   } catch {}
 }
 
-// 处理历史项点击
+/**
+ * 处理历史会话项点击
+ * @param {Event} e
+ * @param {Object} thread
+ */
 const handleHistoryItemClick = (e, thread) => {
   if (e.target.closest('.more-btn')) return
   if (currentThreadId.value === thread.id) return
   selectThread(thread.id)
 }
+
+// ============================================================
+// 生命周期
+// ============================================================
 
 onMounted(async () => {
   await loadThreads()
@@ -866,6 +1235,9 @@ onUnmounted(() => {
   background: rgba(0, 0, 0, 0.04);
 }
 
+/* ============================================================ */
+/* 聊天消息容器 - 由 v-for messageList 渲染                      */
+/* ============================================================ */
 .chat-container {
   flex: 1;
   overflow-y: auto;
@@ -877,41 +1249,8 @@ onUnmounted(() => {
   display: block;
 }
 
-.main-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-}
-
-.main-content.hide {
-  display: none;
-}
-
-.empty-icon {
-  width: 64px;
-  height: 64px;
-  margin-bottom: 20px;
-  color: #2d8cf0;
-}
-
-.welcome-title {
-  font-size: 18px;
-  font-weight: 500;
-  margin-bottom: 10px;
-}
-
-.welcome-desc {
-  font-size: 14px;
-  color: #666;
-  text-align: center;
-  line-height: 1.6;
-  white-space: nowrap;
-}
-
-.message {
+/* 消息通用样式 */
+.message-wrapper {
   margin-bottom: 16px;
   max-width: 55%;
   line-height: 1.5;
@@ -921,20 +1260,213 @@ onUnmounted(() => {
 
 .message-user {
   margin-left: auto !important;
+}
+
+.message-user .message-bubble {
+  margin-left: auto;
   background: #2d8cf0;
   color: #fff;
   padding: 10px 14px;
   border-radius: 14px 14px 4px 14px;
+  display: inline-block;
 }
 
 .message-bot {
   margin-right: auto !important;
+}
+
+/* AI 消息容器 */
+.ai-message-wrapper {
+  max-width: 85%;
   background: #f5f5f5;
-  color: #333;
-  padding: 10px 14px;
+  padding: 16px;
   border-radius: 14px 14px 14px 4px;
 }
 
+/* 折叠面板通用样式 */
+.collapsible-panel {
+  margin-bottom: 8px;
+}
+
+.collapsible-header {
+  display: flex;
+  align-items: center;
+  color: #888;
+  font-size: 14px;
+  cursor: pointer;
+  user-select: none;
+  padding: 6px 0;
+  transition: color 0.2s;
+  gap: 6px;
+}
+
+.collapsible-header:hover {
+  color: #555;
+}
+
+.collapsible-header .arrow-icon {
+  margin-left: auto;
+  transition: transform 0.2s ease;
+  font-size: 12px;
+}
+
+.collapsible-header .arrow-icon.rotated {
+  transform: rotate(180deg);
+}
+
+.collapsible-content {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #888;
+  padding: 8px 0 8px 20px;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.collapsible-content pre {
+  background: #eee;
+  padding: 8px;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 12px;
+  margin: 4px 0;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+/* 加载动画 */
+.loading-dots {
+  display: flex;
+  gap: 4px;
+  padding: 4px 0;
+}
+
+.loading-dots span {
+  width: 6px;
+  height: 6px;
+  background: #888;
+  border-radius: 50%;
+  animation: dot-bounce 1.4s infinite ease-in-out both;
+}
+
+.loading-dots span:nth-child(1) { animation-delay: -0.32s; }
+.loading-dots span:nth-child(2) { animation-delay: -0.16s; }
+
+@keyframes dot-bounce {
+  0%, 80%, 100% { transform: scale(0); }
+  40% { transform: scale(1); }
+}
+
+/* ============================================================ */
+/* Markdown 回复内容样式                                          */
+/* ============================================================ */
+.reply-content {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #333;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.reply-content h1,
+.reply-content h2,
+.reply-content h3 {
+  font-weight: bold;
+  margin: 12px 0 8px;
+}
+
+.reply-content h1 { font-size: 1.4em; }
+.reply-content h2 { font-size: 1.2em; }
+.reply-content h3 { font-size: 1.1em; }
+
+.reply-content p { margin-bottom: 8px; }
+
+.reply-content ul,
+.reply-content ol {
+  padding-left: 20px;
+  margin-bottom: 8px;
+}
+
+.reply-content strong { font-weight: bold; }
+
+.reply-content code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  font-size: 85%;
+  background-color: rgba(27, 31, 35, 0.05);
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+}
+
+.reply-content pre {
+  background-color: #f6f8fa;
+  padding: 16px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.reply-content pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: 85%;
+}
+
+.reply-content blockquote {
+  border-left: 4px solid #dfe2e5;
+  padding: 0 16px;
+  color: #666;
+  margin: 8px 0;
+}
+
+.reply-content table {
+  display: table;
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.reply-content table th,
+.reply-content table td {
+  padding: 6px 13px;
+  border: 1px solid #dfe2e5;
+}
+
+.reply-content table th {
+  font-weight: 600;
+  background-color: #f6f8fa;
+}
+
+.reply-content table tr {
+  border-top: 1px solid #c6cbd1;
+}
+
+.reply-content table tr:nth-child(2n) {
+  background-color: #f6f8fa;
+}
+
+.reply-content a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.reply-content a:hover {
+  text-decoration: underline;
+}
+
+.reply-content hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 12px 0;
+}
+
+.reply-content img {
+  max-width: 100%;
+}
+
+/* ============================================================ */
+/* 输入区域样式                                                    */
+/* ============================================================ */
 .input-area {
   padding: 12px 20px 20px;
   background: transparent;
@@ -1060,10 +1592,7 @@ onUnmounted(() => {
   box-shadow: 0 4px 16px rgba(0, 102, 204, 0.4);
 }
 
-.toolbar-btn.tag-btn i {
-  font-size: 12px;
-}
-
+.toolbar-btn.tag-btn i,
 .toolbar-btn.tag-btn span {
   font-size: 12px;
   font-weight: 500;
@@ -1098,66 +1627,48 @@ onUnmounted(() => {
 }
 
 @keyframes recording-pulse {
-  0%, 100% {
-    box-shadow: 0 2px 8px rgba(255, 68, 68, 0.4);
-  }
-  50% {
-    box-shadow: 0 2px 16px rgba(255, 68, 68, 0.7);
-  }
+  0%, 100% { box-shadow: 0 2px 8px rgba(255, 68, 68, 0.4); }
+  50% { box-shadow: 0 2px 16px rgba(255, 68, 68, 0.7); }
 }
 
+/* ============================================================ */
+/* 响应式样式                                                      */
+/* ============================================================ */
 @media (max-width: 768px) {
   .input-area {
     padding: 8px 12px 12px;
   }
-
   .input-card {
     border-radius: 12px;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.06);
   }
-
   .input-top {
     padding: 10px 12px 2px;
   }
-
   .message-input {
     font-size: 15px;
     line-height: 24px;
   }
-
   .input-bottom {
     padding: 4px 6px 6px;
     gap: 6px;
   }
-
-  .toolbar-left {
-    gap: 2px;
-  }
-
-  .toolbar-right {
-    gap: 2px;
-  }
-
-  .switch-btns {
-    gap: 2px;
-  }
-
+  .toolbar-left { gap: 2px; }
+  .toolbar-right { gap: 2px; }
+  .switch-btns { gap: 2px; }
   .toolbar-btn {
     width: 30px;
     height: 30px;
     font-size: 13px;
   }
-
   .toolbar-btn.tag-btn {
     padding: 0 8px;
     border-radius: 14px;
   }
-
   .send-btn {
     width: 30px;
     height: 30px;
   }
-
   .send-btn i {
     font-size: 13px;
   }
@@ -1172,7 +1683,9 @@ onUnmounted(() => {
   border-radius: 3px;
 }
 
-/* 骨架屏样式 */
+/* ============================================================ */
+/* 骨架屏样式                                                      */
+/* ============================================================ */
 .skeleton-wrapper {
   padding: 20px 16px;
 }
@@ -1188,7 +1701,6 @@ onUnmounted(() => {
 
 .skeleton-user {
   margin-left: auto;
-  margin-right: 0;
   width: 60%;
   background: linear-gradient(90deg, #d0e4ff 25%, #b8d4f8 50%, #d0e4ff 75%);
   background-size: 200% 100%;
@@ -1198,16 +1710,47 @@ onUnmounted(() => {
   margin-right: auto;
   margin-left: 0;
   width: 60%;
-  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
-  background-size: 200% 100%;
 }
 
 @keyframes skeleton-loading {
-  0% {
-    background-position: 200% 0;
-  }
-  100% {
-    background-position: -200% 0;
-  }
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+/* ============================================================ */
+/* 欢迎页样式                                                      */
+/* ============================================================ */
+.main-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.main-content.hide {
+  display: none;
+}
+
+.empty-icon {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 20px;
+  color: #2d8cf0;
+}
+
+.welcome-title {
+  font-size: 18px;
+  font-weight: 500;
+  margin-bottom: 10px;
+}
+
+.welcome-desc {
+  font-size: 14px;
+  color: #666;
+  text-align: center;
+  line-height: 1.6;
+  white-space: nowrap;
 }
 </style>

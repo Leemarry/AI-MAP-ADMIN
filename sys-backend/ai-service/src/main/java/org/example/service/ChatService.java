@@ -1,4 +1,3 @@
-// 项目代码 - 已修正版本
 package org.example.service;
 
 import com.alibaba.cloud.ai.graph.RunnableConfig;
@@ -6,22 +5,30 @@ import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
 import com.alibaba.cloud.ai.graph.streaming.OutputType;
 import com.alibaba.cloud.ai.graph.streaming.StreamingOutput;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.example.factory.DynamicAgentFactory;
 import org.example.model.chat.ChatMetadata;
 import org.example.model.chat.ChatRequest;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
-import java.util.UUID;
+import java.util.*;
 
+import static com.alibaba.cloud.ai.graph.streaming.OutputType.AGENT_MODEL_STREAMING;
+
+/**
+ * 聊天服务
+ * 核心流式输出逻辑：将智能体的各种 OutputType 映射为标准 SSE JSON 格式
+ */
 @Service
 public class ChatService {
 
@@ -30,6 +37,7 @@ public class ChatService {
     private final ReactAgent chatAgent;
     private final ChatHistoryStorageService historyStorage;
     private final DynamicAgentFactory dynamicAgentFactory;
+    private final ObjectMapper objectMapper;
 
     @Autowired
     public ChatService(
@@ -39,9 +47,22 @@ public class ChatService {
         this.chatAgent = chatAgent;
         this.historyStorage = historyStorage;
         this.dynamicAgentFactory = dynamicAgentFactory;
+        this.objectMapper = new ObjectMapper();
     }
 
-    public Flux<String> streamChat(ChatRequest request) {
+    /**
+     * 流式聊天核心方法
+     * 使用 .handle() 操作符将各种 OutputType 映射为 SSE event：
+     * - AGENT_MODEL_STREAMING + textContent → messageType=ASSISTANT_STREAMING, textContent 增量
+     * - AGENT_MODEL_STREAMING + reasoningContent → messageType=ASSISTANT_STREAMING, reasoningContent 增量
+     * - AGENT_MODEL_FINISHED → messageType=ASSISTANT_FINISHED
+     * - 工具调用（AssistantMessage.hasToolCalls）→ messageType=TOOL_CALL
+     * - AGENT_TOOL_FINISHED → messageType=TOOL_RESULT
+     *
+     * @param request 聊天请求
+     * @return Flux<ServerSentEvent<String>> 标准 SSE 流
+     */
+    public Flux<ServerSentEvent<String>> streamChat(ChatRequest request) {
         String message = request.getMessage();
         String threadId = request.getThreadId();
         ChatMetadata metadata = request.getMetadata();
@@ -68,6 +89,7 @@ public class ChatService {
 
         try {
             return agentToUse.stream(message, runnableConfig)
+                    // 记录历史（不影响主数据流）
                     .doOnNext(nodeOutput -> {
                         if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                             historyStorage.saveNodeOutput(nodeOutput, finalThreadId);
@@ -90,67 +112,128 @@ public class ChatService {
                             }
                         }
                     })
-                    .map(nodeOutput -> {
+                    // 将各种 OutputType 映射为 SSE event JSON
+                    // 使用 handle 而非 map，因为 handle 允许选择性不发射事件（return; 即可）
+                    .<ServerSentEvent<String>>handle((nodeOutput, sink) -> {
                         if (!(nodeOutput instanceof StreamingOutput<?> streamingOutput)) {
-                            return "";
+                            return;
                         }
 
                         OutputType outputType = streamingOutput.getOutputType();
                         Message outputMessage = streamingOutput.message();
 
-                        return switch (outputType) {
+                        Map<String, Object> eventData = new HashMap<>();
+                        eventData.put("timestamp", System.currentTimeMillis());
+
+                        boolean shouldEmit = true;
+
+                        switch (outputType) {
                             case AGENT_MODEL_STREAMING -> {
-                                String text = outputMessage != null ? outputMessage.getText() : "";
-                                if (text != null && !text.isEmpty()) {
-                                    System.out.print(text);
+                                if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                    if (assistantMessage.hasToolCalls()) {
+                                        // 有工具调用时，发射 TOOL_CALL 事件
+                                        eventData.put("messageType", "TOOL_CALL");
+                                        List<Map<String, Object>> toolCalls = new ArrayList<>();
+                                        for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
+                                            Map<String, Object> toolCall = new HashMap<>();
+                                            toolCall.put("id", tc.id());
+                                            toolCall.put("type", "function");
+                                            Map<String, String> function = new HashMap<>();
+                                            function.put("name", tc.name());
+                                            function.put("arguments", tc.arguments());
+                                            toolCall.put("function", function);
+                                            toolCalls.add(toolCall);
+                                        }
+                                        eventData.put("toolCalls", toolCalls);
+                                    } else {
+                                        // 纯文本/思考输出，发射 ASSISTANT_STREAMING
+                                        String text = assistantMessage.getText();
+                                        if (text != null && !text.isEmpty()) {
+                                            eventData.put("textContent", text);
+                                        }
+                                        if (assistantMessage.getMetadata() != null
+                                                && assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                            eventData.put("reasoningContent",
+                                                    assistantMessage.getMetadata().get("reasoningContent"));
+                                        }
+                                        // 如果只有 timestamp 一个字段，说明既没有文本也没有思考内容，不发射
+                                        if (eventData.size() <= 1) {
+                                            shouldEmit = false;
+                                        } else {
+                                            eventData.put("messageType", "ASSISTANT_STREAMING");
+                                        }
+                                    }
+                                } else {
+                                    shouldEmit = false;
                                 }
-                                yield text != null ? text : "";
                             }
                             case AGENT_MODEL_FINISHED -> {
-                                String text = outputMessage != null ? outputMessage.getText() : "";
-                                System.out.println("\n[模型输出完成]: " + text);
-                                yield text != null ? text : "";
-                            }
-                            case AGENT_TOOL_STREAMING -> {
-                                if (outputMessage instanceof ToolResponseMessage trm) {
-                                    String toolInfo = "[工具调用中]: " + trm.getResponses();
-                                    System.out.println(toolInfo);
-                                    yield toolInfo;
+                                if (outputMessage instanceof AssistantMessage assistantMessage
+                                        && assistantMessage.hasToolCalls()) {
+                                    // 完成但有工具调用，发射 TOOL_CALL
+                                    eventData.put("messageType", "TOOL_CALL");
+                                    List<Map<String, Object>> toolCalls = new ArrayList<>();
+                                    for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
+                                        Map<String, Object> toolCall = new HashMap<>();
+                                        toolCall.put("id", tc.id());
+                                        toolCall.put("type", "function");
+                                        Map<String, String> function = new HashMap<>();
+                                        function.put("name", tc.name());
+                                        function.put("arguments", tc.arguments());
+                                        toolCall.put("function", function);
+                                        toolCalls.add(toolCall);
+                                    }
+                                    eventData.put("toolCalls", toolCalls);
+                                } else {
+                                    // 完成状态，发射 ASSISTANT_FINISHED
+                                    eventData.put("messageType", "ASSISTANT_FINISHED");
+                                    if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                        String text = assistantMessage.getText();
+                                        if (text != null && !text.isEmpty()) {
+                                            eventData.put("textContent", text);
+                                        }
+                                        if (assistantMessage.getMetadata() != null) {
+                                            if (assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                                eventData.put("reasoningContent",
+                                                        assistantMessage.getMetadata().get("reasoningContent"));
+                                            }
+                                            if (assistantMessage.getMetadata().containsKey("finishReason")) {
+                                                eventData.put("finishReason",
+                                                        assistantMessage.getMetadata().get("finishReason"));
+                                            }
+                                            eventData.put("metadata", assistantMessage.getMetadata());
+                                        }
+                                    }
                                 }
-                                yield "";
                             }
                             case AGENT_TOOL_FINISHED -> {
                                 if (outputMessage instanceof ToolResponseMessage trm) {
-                                    StringBuilder sb = new StringBuilder("[工具调用完成]: ");
-                                    for (ToolResponseMessage.ToolResponse response : trm.getResponses()) {
-                                        sb.append("工具: ").append(response.name())
-                                                .append(", 结果: ").append(response.responseData());
+                                    // 工具执行完成，发射 TOOL_RESULT
+                                    eventData.put("messageType", "TOOL_RESULT");
+                                    List<Map<String, Object>> toolResults = new ArrayList<>();
+                                    for (ToolResponseMessage.ToolResponse resp : trm.getResponses()) {
+                                        Map<String, Object> toolResult = new HashMap<>();
+                                        toolResult.put("name", resp.name());
+                                        toolResult.put("responseData", resp.responseData());
+                                        toolResults.add(toolResult);
                                     }
-                                    System.out.println(sb);
-                                    yield sb.toString();
+                                    eventData.put("toolResults", toolResults);
+                                } else {
+                                    shouldEmit = false;
                                 }
-                                yield "";
                             }
-                            case AGENT_HOOK_STREAMING -> {
-                                System.out.println("[Skill Hook 执行中]");
-                                yield "[Skill Hook 执行中]";
+                            default -> shouldEmit = false;
+                        }
+
+                        if (shouldEmit) {
+                            try {
+                                String json = objectMapper.writeValueAsString(eventData);
+                                sink.next(ServerSentEvent.<String>builder().data(json).build());
+                            } catch (Exception e) {
+                                log.error("序列化SSE事件数据失败", e);
                             }
-                            case AGENT_HOOK_FINISHED -> {
-                                System.out.println("[Skill Hook 执行完成]");
-                                yield "[Skill Hook 执行完成]";
-                            }
-                            case GRAPH_NODE_STREAMING -> {
-                                String text = outputMessage != null ? outputMessage.getText() : "";
-                                System.out.println("[节点输出]: " + text);
-                                yield text != null ? text : "";
-                            }
-                            case GRAPH_NODE_FINISHED -> {
-                                System.out.println("[节点完成]");
-                                yield "[节点完成]";
-                            }
-                        };
-                    })
-                    .filter(text -> !text.isEmpty());
+                        }
+                    });
 
         } catch (GraphRunnerException e) {
             log.error("智能体执行失败", e);

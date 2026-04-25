@@ -1,0 +1,97 @@
+{
+    "code": 200,
+    "message": "操作成功",
+    "data": {
+        "threadId": "2047918005952905200",
+        "messageCount": 6,
+        "messages": [
+            {
+                "metadata": {
+                    "messageType": "USER"
+                },
+                "messageType": "USER",
+                "textContent": "你可以去联网搜索必应图片 刘德华",
+                "timestamp": 1777096679364
+            },
+            {
+                "metadata": {
+                    "role": "ASSISTANT",
+                    "messageType": "ASSISTANT",
+                    "refusal": "",
+                    "finishReason": "TOOL_CALLS",
+                    "index": 0,
+                    "annotations": [],
+                    "id": "021777096679842b686cf77507a74aa4905f351832e6617d8cdf0"
+                },
+                "messageType": "ASSISTANT",
+                "textContent": "",
+                "toolCalls": [
+                    {
+                        "id": "call_rzw0mxg7ocy23j6kjvmb4rte",
+                        "type": "function",
+                        "function": {
+                            "name": "searchBingImage",
+                            "arguments": "{\"keyword\": \"刘德华\"}"
+                        }
+                    }
+                ],
+                "reasoningContent": "\n用户现在需要搜索必应图片的刘德华，那我要调用searchBingImage这个工具，参数keyword是刘德华对吧。对，按照要求的格式来写，参数string是true，因为是字符串。所以工具调用应该是<seed:tool_call><function name=\"searchBingImage\"><parameter name=\"keyword\" string=\"true\">刘德华</parameter></function></seed:tool_call>对吧？没错，就这个。",
+                "timestamp": 1777096682387
+            },
+            {
+                "metadata": {
+                    "messageType": "TOOL"
+                },
+                "messageType": "TOOL",
+                "toolResults": [
+                    {
+                        "name": "searchBingImage",
+                        "responseData": "\"【必应图片搜索: 刘德华】\\n\\n找到 10 张图片：\\n\\n1. https://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/ebaf-ivrxcex9280671.jpg\\n2. http://n.sinaimg.cn/sinakd20210707ac/2/w640h962/20210707/a22a-d8b6148ca3a8f04ab23ea82c290cc071.jpg\\n3. https://so1.360tres.com/t01090f8b4d08a8d209.jpg\\n4. https://so1.360tres.com/t01e8cddceefceafc09.jpg\\n5. http://n.sinaimg.cn/sinakd20221220ac/671/w1242h1829/20221220/d305-d70f0392d81c4dc7bbbd5a5bb678db07.jpg\\n6. https://n.sinaimg.cn/sinakd10110/95/w2048h2047/20201215/5938-kffctcc2996499.jpg\\n7. https://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/2713-ivrxcex9279480.jpg\\n8. http://photocdn.sohu.com/20090209/Img262120254.jpg\\n9. https://gd-hbimg.huaban.com/e7bb5dea9e82b49ad4cffb71a8954b3814ec1f8113cae7-UU14oo_fw658\\n10. https://p1.ssl.qhimg.com/t01a683724e92943afc.jpg\\n\""
+                    }
+                ],
+                "textContent": null,
+                "timestamp": 1777096685001
+            },
+            {
+                "metadata": {
+                    "role": "ASSISTANT",
+                    "messageType": "ASSISTANT",
+                    "refusal": "",
+                    "finishReason": "STOP",
+                    "index": 0,
+                    "annotations": [],
+                    "id": "021777096684382b686cf77507a74aa4905f351832e6617b2f477"
+                },
+                "messageType": "ASSISTANT",
+                "textContent": "已为你搜索到刘德华的相关图片，链接如下：\n1. https://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/ebaf-ivrxcex9280671.jpg\n2. http://n.sinaimg.cn/sinakd20210707ac/2/w640h962/20210707/a22a-d8b6148ca3a8f04ab23ea82c290cc071.jpg\n3. https://so1.360tres.com/t01090f8b4d08a8d209.jpg\n4. https://so1.360tres.com/t01e8cddceefceafc09.jpg\n5. http://n.sinaimg.cn/sinakd20221220ac/671/w1242h1829/20221220/d305-d70f0392d81c4dc7bbbd5a5bb678db07.jpg\n6. https://n.sinaimg.cn/sinakd10110/95/w2048h2047/20201215/5938-kffctcc2996499.jpg\n7. https://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/2713-ivrxcex9279480.jpg\n8. http://photocdn.sohu.com/20090209/Img262120254.jpg\n9. https://gd-hbimg.huaban.com/e7bb5dea9e82b49ad4cffb71a8954b3814ec1f8113cae7-UU14oo_fw658\n10. https://p1.ssl.qhimg.com/t01a683724e92943afc.jpg",
+                "reasoningContent": "\n用户让我搜索必应图片刘德华，现在工具已经返回了结果，我直接整理给用户就行对吧？首先告诉用户已经找到相关图片，然后把链接列出来就可以了？不对，要不要说明是刘德华的相关图片？对，先友好回应，然后把这些图片链接按顺序放出来就行。\n哦对，检查一下有没有问题，返回的是10张图片链接，都正确对吧？是的，那直接输出就可以了。",
+                "timestamp": 1777096686016
+            },
+            {
+                "metadata": {
+                    "messageType": "USER"
+                },
+                "messageType": "USER",
+                "textContent": "上述给我一张",
+                "timestamp": 1777096708556
+            },
+            {
+                "metadata": {
+                    "role": "ASSISTANT",
+                    "messageType": "ASSISTANT",
+                    "refusal": "",
+                    "finishReason": "STOP",
+                    "index": 0,
+                    "annotations": [],
+                    "id": "021777096708082b686cf77507a74aa4905f351832e66172e8a45"
+                },
+                "messageType": "ASSISTANT",
+                "textContent": "为你提供一张刘德华的图片链接：\nhttps://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/ebaf-ivrxcex9280671.jpg\n如果这张不符合你的需求，可以告诉我，我会为你提供其他风格的相关图片~",
+                "reasoningContent": "\n用户现在说要一张刘德华的图片，我直接选第一张给就行对吧？不对，要不要说清楚是第一张，然后把链接放出来，可能还可以说明如果不满意可以换其他的？对，就这么说。首先给出第一张的链接，然后说如果需要其他风格或者其他的可以告诉我。\n\n哦不对，要不要直接展示？不对，只能给链接对吧？对，就给链接就行。比如：\n为你提供一张刘德华的图片链接：\nhttps://n.sinaimg.cn/sinakd10110/192/w1080h1512/20200701/ebaf-ivrxcex9280671.jpg\n如果这张不符合你的需求，我可以给你提供其他图片哦~\n对，就这么回答就行。",
+                "timestamp": 1777096710334
+            }
+        ],
+        "reasoningContentCount": 3
+    },
+    "success": true
+}
