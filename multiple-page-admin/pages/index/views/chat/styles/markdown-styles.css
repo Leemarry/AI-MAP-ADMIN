@@ -1,0 +1,108 @@
+/* ============================================================ */
+/* Markdown 回复内容样式                                          */
+/* 优化策略第 5 条：长文本样式优化                                */
+/* ============================================================ */
+
+.reply-content {
+  font-size: 15px;
+  line-height: 1.7;
+  color: #333;
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+.reply-content h1,
+.reply-content h2,
+.reply-content h3 {
+  font-weight: bold;
+  margin: 12px 0 8px;
+}
+
+.reply-content h1 { font-size: 1.4em; }
+.reply-content h2 { font-size: 1.2em; }
+.reply-content h3 { font-size: 1.1em; }
+
+.reply-content p { margin-bottom: 8px; }
+
+.reply-content ul,
+.reply-content ol {
+  padding-left: 20px;
+  margin-bottom: 8px;
+}
+
+.reply-content strong { font-weight: bold; }
+
+.reply-content code {
+  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+  font-size: 85%;
+  background-color: rgba(27, 31, 35, 0.05);
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+}
+
+.reply-content pre {
+  background-color: #f6f8fa;
+  padding: 16px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+
+.reply-content pre code {
+  background-color: transparent;
+  padding: 0;
+  font-size: 85%;
+}
+
+.reply-content blockquote {
+  border-left: 4px solid #dfe2e5;
+  padding: 0 16px;
+  color: #666;
+  margin: 8px 0;
+}
+
+.reply-content table {
+  display: table;
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.reply-content table th,
+.reply-content table td {
+  padding: 6px 13px;
+  border: 1px solid #dfe2e5;
+}
+
+.reply-content table th {
+  font-weight: 600;
+  background-color: #f6f8fa;
+}
+
+.reply-content table tr {
+  border-top: 1px solid #c6cbd1;
+}
+
+.reply-content table tr:nth-child(2n) {
+  background-color: #f6f8fa;
+}
+
+.reply-content a {
+  color: #2563eb;
+  text-decoration: none;
+}
+
+.reply-content a:hover {
+  text-decoration: underline;
+}
+
+.reply-content hr {
+  border: none;
+  border-top: 1px solid #e5e7eb;
+  margin: 12px 0;
+}
+
+.reply-content img {
+  max-width: 100%;
+}

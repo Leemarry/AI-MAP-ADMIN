@@ -261,9 +261,80 @@ import { useRouter } from 'vue-router'
 import { useChatSidebarStore } from '../../stores/chatSidebar'
 import { chatApi } from '../../api/chat'
 import { ElMessageBox } from 'element-plus'
-import MarkdownIt from 'markdown-it'
-import hljs from 'highlight.js'
-import 'highlight.js/styles/github.css'
+import { md, renderMarkdown, clearMarkdownCache, markdownCache } from './utils/markdown-renderer'
+import { 
+  streamUpdateBuffer, 
+  scheduleStreamUpdate, 
+  pushToStreamBuffer, 
+  scheduleScrollToBottom,
+  clearStreamBuffer 
+} from './utils/raf-throttle'
+import './styles/markdown-styles.css'
+import StreamWorker from './workers/stream-worker.js?worker'
+
+// ============================================================
+// WebWorker 管理
+// ============================================================
+let streamWorker = null
+let workerMessageHandler = null
+
+/**
+ * 初始化 WebWorker
+ */
+const initStreamWorker = () => {
+  if (!streamWorker) {
+    streamWorker = new StreamWorker()
+    
+    workerMessageHandler = (e) => {
+      const { type, result, error } = e.data
+      
+      switch (type) {
+        case 'STREAM_UPDATE':
+          // Worker 处理后的数据，推入缓冲池由 RAF 批量更新
+          pushToStreamBuffer(currentAssistantMsg.value, result)
+          scheduleStreamUpdate(updateAssistantMsg, scrollToBottom)
+          break
+        case 'STREAM_COMPLETE':
+          if (currentAssistantMsg.value) {
+            currentAssistantMsg.value.status = 'finished'
+          }
+          break
+        case 'STREAM_ERROR':
+          console.error('[StreamWorker] Error:', error)
+          break
+      }
+    }
+    
+    streamWorker.addEventListener('message', workerMessageHandler)
+  }
+}
+
+/**
+ * 当前助手消息引用（用于 Worker 回调）
+ */
+const currentAssistantMsg = ref(null)
+
+/**
+ * 销毁 WebWorker
+ */
+const destroyStreamWorker = () => {
+  if (streamWorker) {
+    streamWorker.removeEventListener('message', workerMessageHandler)
+    streamWorker.terminate()
+    streamWorker = null
+    workerMessageHandler = null
+    currentAssistantMsg.value = null
+  }
+}
+
+/**
+ * 重置 WebWorker 状态
+ */
+const resetStreamWorker = () => {
+  if (streamWorker) {
+    streamWorker.postMessage({ type: 'RESET' })
+  }
+}
 
 // ============================================================
 // Ref 定义
@@ -317,25 +388,6 @@ let messageIdCounter = 0
 const generateMsgId = () => `msg-${++messageIdCounter}-${Date.now()}`
 
 // ============================================================
-// Markdown 渲染器初始化
-// ============================================================
-const md = new MarkdownIt({
-  html: false,
-  linkify: true,
-  typographer: true,
-  highlight(str, lang) {
-    if (lang && hljs.getLanguage(lang)) {
-      try {
-        return '<pre class="hljs"><code>' +
-          hljs.highlight(str, { language: lang, ignoreIllegals: true }).value +
-          '</code></pre>'
-      } catch (_) {}
-    }
-    return '<pre class="hljs"><code>' + md.utils.escapeHtml(str) + '</code></pre>'
-  }
-})
-
-// ============================================================
 // 计算属性
 // ============================================================
 
@@ -360,16 +412,6 @@ const currentThreadName = computed(() => {
 // ============================================================
 // 工具函数
 // ============================================================
-
-/**
- * 渲染 Markdown 文本为 HTML
- * @param {string} text - 原始文本
- * @returns {string} 渲染后的 HTML
- */
-const renderMarkdown = (text) => {
-  if (!text) return ''
-  return md.render(text)
-}
 
 /**
  * 切换折叠状态（Vue 响应式版本）
@@ -658,7 +700,7 @@ const ensureThreadExists = async (text) => {
 }
 
 /**
- * 发送消息（核心：响应式更新 messageList，不再操作 DOM）
+ * 发送消息（核心：响应式更新 messageList，使用 WebWorker 处理数据）
  */
 const sendMessage = async () => {
   stopRecording()
@@ -668,6 +710,10 @@ const sendMessage = async () => {
   await ensureThreadExists(text)
   hasMessages.value = true
   clearInput()
+
+  // 初始化 WebWorker（首次使用时）
+  initStreamWorker()
+  resetStreamWorker()
 
   // 添加用户消息到列表
   messageList.value.push({
@@ -679,6 +725,9 @@ const sendMessage = async () => {
   // 创建空的助手消息对象用于流式更新
   const assistantMsg = createEmptyAssistantMsg()
   messageList.value.push(assistantMsg)
+  
+  // 设置当前助手消息引用（Worker 回调使用）
+  currentAssistantMsg.value = assistantMsg
 
   // 等待 DOM 更新后滚动到底部
   await nextTick()
@@ -690,9 +739,16 @@ const sendMessage = async () => {
       baiduBaike: baiduBaikeEnabled.value
     })
     for await (const data of result.stream()) {
-      updateAssistantMsg(assistantMsg, data)
+      // 将原始数据发送给 WebWorker 处理
+      streamWorker.postMessage({
+        type: 'PROCESS_STREAM',
+        data: JSON.stringify(data)
+      })
     }
-    assistantMsg.status = 'finished'
+    // 通知 Worker 流结束
+    streamWorker.postMessage({
+      type: 'STREAM_END'
+    })
   } catch (error) {
     console.error('Chat error:', error)
     assistantMsg.textContent = '抱歉，发生了错误，请稍后重试。'
@@ -724,6 +780,7 @@ const selectThread = async (threadId) => {
   currentThreadId.value = threadId
   hasMessages.value = false
   loadingHistory.value = true
+  clearMarkdownCache()
 
   // 清空现有消息列表
   messageList.value = []
@@ -817,6 +874,7 @@ const createNewChat = async () => {
   }
   hasMessages.value = false
   messageList.value = []
+  resetStreamWorker()
 }
 
 // ============================================================
@@ -924,6 +982,7 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
+  destroyStreamWorker()
 })
 </script>
 
@@ -1243,6 +1302,8 @@ onUnmounted(() => {
   overflow-y: auto;
   padding: 20px 16px;
   display: none;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 .chat-container.show {
@@ -1281,6 +1342,8 @@ onUnmounted(() => {
   background: #f5f5f5;
   padding: 16px;
   border-radius: 14px 14px 14px 4px;
+  will-change: transform;
+  transform: translateZ(0);
 }
 
 /* 折叠面板通用样式 */
@@ -1355,113 +1418,6 @@ onUnmounted(() => {
 @keyframes dot-bounce {
   0%, 80%, 100% { transform: scale(0); }
   40% { transform: scale(1); }
-}
-
-/* ============================================================ */
-/* Markdown 回复内容样式                                          */
-/* ============================================================ */
-.reply-content {
-  font-size: 15px;
-  line-height: 1.7;
-  color: #333;
-  word-break: break-word;
-  overflow-wrap: break-word;
-}
-
-.reply-content h1,
-.reply-content h2,
-.reply-content h3 {
-  font-weight: bold;
-  margin: 12px 0 8px;
-}
-
-.reply-content h1 { font-size: 1.4em; }
-.reply-content h2 { font-size: 1.2em; }
-.reply-content h3 { font-size: 1.1em; }
-
-.reply-content p { margin-bottom: 8px; }
-
-.reply-content ul,
-.reply-content ol {
-  padding-left: 20px;
-  margin-bottom: 8px;
-}
-
-.reply-content strong { font-weight: bold; }
-
-.reply-content code {
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
-  font-size: 85%;
-  background-color: rgba(27, 31, 35, 0.05);
-  padding: 0.2em 0.4em;
-  border-radius: 3px;
-}
-
-.reply-content pre {
-  background-color: #f6f8fa;
-  padding: 16px;
-  border-radius: 6px;
-  overflow-x: auto;
-  margin: 8px 0;
-}
-
-.reply-content pre code {
-  background-color: transparent;
-  padding: 0;
-  font-size: 85%;
-}
-
-.reply-content blockquote {
-  border-left: 4px solid #dfe2e5;
-  padding: 0 16px;
-  color: #666;
-  margin: 8px 0;
-}
-
-.reply-content table {
-  display: table;
-  width: 100%;
-  margin: 8px 0;
-  border-collapse: collapse;
-  border-spacing: 0;
-}
-
-.reply-content table th,
-.reply-content table td {
-  padding: 6px 13px;
-  border: 1px solid #dfe2e5;
-}
-
-.reply-content table th {
-  font-weight: 600;
-  background-color: #f6f8fa;
-}
-
-.reply-content table tr {
-  border-top: 1px solid #c6cbd1;
-}
-
-.reply-content table tr:nth-child(2n) {
-  background-color: #f6f8fa;
-}
-
-.reply-content a {
-  color: #2563eb;
-  text-decoration: none;
-}
-
-.reply-content a:hover {
-  text-decoration: underline;
-}
-
-.reply-content hr {
-  border: none;
-  border-top: 1px solid #e5e7eb;
-  margin: 12px 0;
-}
-
-.reply-content img {
-  max-width: 100%;
 }
 
 /* ============================================================ */

@@ -22,6 +22,7 @@ import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
 import java.util.*;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static com.alibaba.cloud.ai.graph.streaming.OutputType.AGENT_MODEL_STREAMING;
 
@@ -220,6 +221,244 @@ public class ChatService {
                                     eventData.put("toolResults", toolResults);
                                 } else {
                                     shouldEmit = false;
+                                }
+                            }
+                            default -> shouldEmit = false;
+                        }
+
+                        if (shouldEmit) {
+                            try {
+                                String json = objectMapper.writeValueAsString(eventData);
+                                sink.next(ServerSentEvent.<String>builder().data(json).build());
+                            } catch (Exception e) {
+                                log.error("序列化SSE事件数据失败", e);
+                            }
+                        }
+                    });
+
+        } catch (GraphRunnerException e) {
+            log.error("智能体执行失败", e);
+            throw new RuntimeException("智能体执行失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 分片流式聊天方法（优化版：累积字符后推送，避免逐字推送）
+     * 与 streamChat 逻辑相同，但在 SSE 发射前累积 5-10 个字符后再推送
+     *
+     * @param request 聊天请求
+     * @return Flux<ServerSentEvent<String>> 分片后的 SSE 流
+     */
+    public Flux<ServerSentEvent<String>> streamChatChunked(ChatRequest request) {
+        String message = request.getMessage();
+        String threadId = request.getThreadId();
+        ChatMetadata metadata = request.getMetadata();
+
+        boolean needDynamic = metadata != null && metadata.hasAnyEnabled();
+        ReactAgent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
+
+        if (threadId == null || threadId.isBlank()) {
+            threadId = UUID.randomUUID().toString();
+            log.info("生成新的 threadId: {}", threadId);
+        }
+
+        final String finalThreadId = threadId;
+
+        RunnableConfig runnableConfig = RunnableConfig.builder()
+                .threadId(finalThreadId)
+                .addMetadata("_MERGE_REASONING_CONTENT_", true)
+                .build();
+
+        UserMessage userMessage = new UserMessage(message);
+        historyStorage.saveUserMessage(userMessage, finalThreadId);
+
+        log.info("开始分片流式聊天, message: {}, threadId: {}", message, finalThreadId);
+
+        // 缓冲区 - 必须在 handle 外部定义，才能跨多次调用保持状态
+        final StringBuilder textBuffer = new StringBuilder();
+        final StringBuilder reasoningBuffer = new StringBuilder();
+        final int CHUNK_SIZE = 8; // 累积 8 个字符后推送
+
+        try {
+            return agentToUse.stream(message, runnableConfig)
+                    .doOnNext(nodeOutput -> {
+                        if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
+                            historyStorage.saveNodeOutput(nodeOutput, finalThreadId);
+
+                            Message outputMessage = streamingOutput.message();
+                            if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                if (assistantMessage.hasToolCalls()) {
+                                    for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
+                                        log.info("🔧 [调用工具] {} -> {}", tc.name(), tc.arguments());
+                                    }
+                                }
+                                if (assistantMessage.getMetadata() != null
+                                        && assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                    log.info("💭 [思考内容]: {}", assistantMessage.getMetadata().get("reasoningContent"));
+                                }
+                            } else if (outputMessage instanceof ToolResponseMessage trm) {
+                                for (ToolResponseMessage.ToolResponse resp : trm.getResponses()) {
+                                    log.info("🔧 [工具返回] {} -> {}", resp.name(), resp.responseData());
+                                }
+                            }
+                        }
+                    })
+                    .<ServerSentEvent<String>>handle((nodeOutput, sink) -> {
+                        if (!(nodeOutput instanceof StreamingOutput<?> streamingOutput)) {
+                            return;
+                        }
+
+                        OutputType outputType = streamingOutput.getOutputType();
+                        Message outputMessage = streamingOutput.message();
+
+                        // old: 原来的逐字推送逻辑已注释，改为下方的分片推送逻辑
+                        /* old - 逐字推送（已废弃）
+                        Map<String, Object> eventData = new HashMap<>();
+                        eventData.put("timestamp", System.currentTimeMillis());
+                        boolean shouldEmit = true;
+
+                        switch (outputType) {
+                            case AGENT_MODEL_STREAMING -> {
+                                if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                    String text = assistantMessage.getText();
+                                    if (text != null && !text.isEmpty()) {
+                                        eventData.put("textContent", text);
+                                    }
+                                    if (assistantMessage.getMetadata() != null
+                                            && assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                        eventData.put("reasoningContent",
+                                                assistantMessage.getMetadata().get("reasoningContent"));
+                                    }
+                                    if (eventData.size() <= 1) {
+                                        shouldEmit = false;
+                                    } else {
+                                        eventData.put("messageType", "ASSISTANT_STREAMING");
+                                    }
+                                }
+                            }
+                            case AGENT_MODEL_FINISHED -> {
+                                eventData.put("messageType", "ASSISTANT_FINISHED");
+                            }
+                        }
+
+                        if (shouldEmit) {
+                            try {
+                                String json = objectMapper.writeValueAsString(eventData);
+                                sink.next(ServerSentEvent.<String>builder().data(json).build());
+                            } catch (Exception e) {
+                                log.error("序列化SSE事件数据失败", e);
+                            }
+                        }
+                        */
+
+                        // 新：分片推送逻辑 - 使用缓冲区累积字符
+                        Map<String, Object> eventData = new HashMap<>();
+                        eventData.put("timestamp", System.currentTimeMillis());
+                        boolean shouldEmit = false;
+
+                        switch (outputType) {
+                            case AGENT_MODEL_STREAMING -> {
+                                if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                    if (assistantMessage.hasToolCalls()) {
+                                        // 工具调用立即推送（不需要缓冲）
+                                        eventData.put("messageType", "TOOL_CALL");
+                                        List<Map<String, Object>> toolCalls = new ArrayList<>();
+                                        for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
+                                            Map<String, Object> toolCall = new HashMap<>();
+                                            toolCall.put("id", tc.id());
+                                            toolCall.put("type", "function");
+                                            Map<String, String> function = new HashMap<>();
+                                            function.put("name", tc.name());
+                                            function.put("arguments", tc.arguments());
+                                            toolCall.put("function", function);
+                                            toolCalls.add(toolCall);
+                                        }
+                                        eventData.put("toolCalls", toolCalls);
+                                        shouldEmit = true;
+                                    } else {
+                                        // 累积文本
+                                        String text = assistantMessage.getText();
+                                        if (text != null && !text.isEmpty()) {
+                                            textBuffer.append(text);
+                                        }
+                                        
+                                        // 累积思考内容
+                                        if (assistantMessage.getMetadata() != null
+                                                && assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                            String reasoning = (String) assistantMessage.getMetadata().get("reasoningContent");
+                                            if (reasoning != null && !reasoning.isEmpty()) {
+                                                reasoningBuffer.append(reasoning);
+                                            }
+                                        }
+
+                                        // 检查是否达到分片大小
+                                        boolean textReady = textBuffer.length() >= CHUNK_SIZE;
+                                        boolean reasoningReady = reasoningBuffer.length() >= CHUNK_SIZE;
+
+                                        if (textReady || reasoningReady) {
+                                            eventData.put("messageType", "ASSISTANT_STREAMING");
+                                            if (textReady) {
+                                                eventData.put("textContent", textBuffer.toString());
+                                                textBuffer.setLength(0);
+                                            }
+                                            if (reasoningReady) {
+                                                eventData.put("reasoningContent", reasoningBuffer.toString());
+                                                reasoningBuffer.setLength(0);
+                                            }
+                                            shouldEmit = true;
+                                        }
+                                    }
+                                }
+                            }
+                            case AGENT_MODEL_FINISHED -> {
+                                // 完成时推送剩余缓冲区内容
+                                if (textBuffer.length() > 0 || reasoningBuffer.length() > 0) {
+                                    eventData.put("messageType", "ASSISTANT_STREAMING");
+                                    if (textBuffer.length() > 0) {
+                                        eventData.put("textContent", textBuffer.toString());
+                                    }
+                                    if (reasoningBuffer.length() > 0) {
+                                        eventData.put("reasoningContent", reasoningBuffer.toString());
+                                    }
+                                    shouldEmit = true;
+                                    textBuffer.setLength(0);
+                                    reasoningBuffer.setLength(0);
+                                }
+
+                                // 然后发送完成信号
+                                Map<String, Object> finishEvent = new HashMap<>();
+                                finishEvent.put("messageType", "ASSISTANT_FINISHED");
+                                finishEvent.put("timestamp", System.currentTimeMillis());
+                                if (outputMessage instanceof AssistantMessage assistantMessage) {
+                                    String text = assistantMessage.getText();
+                                    if (text != null && !text.isEmpty()) {
+                                        finishEvent.put("textContent", text);
+                                    }
+                                    if (assistantMessage.getMetadata() != null
+                                            && assistantMessage.getMetadata().containsKey("reasoningContent")) {
+                                        finishEvent.put("reasoningContent",
+                                                assistantMessage.getMetadata().get("reasoningContent"));
+                                    }
+                                }
+                                try {
+                                    String finishJson = objectMapper.writeValueAsString(finishEvent);
+                                    sink.next(ServerSentEvent.<String>builder().data(finishJson).build());
+                                } catch (Exception e) {
+                                    log.error("序列化SSE完成事件失败", e);
+                                }
+                            }
+                            case AGENT_TOOL_FINISHED -> {
+                                if (outputMessage instanceof ToolResponseMessage trm) {
+                                    eventData.put("messageType", "TOOL_RESULT");
+                                    List<Map<String, Object>> toolResults = new ArrayList<>();
+                                    for (ToolResponseMessage.ToolResponse resp : trm.getResponses()) {
+                                        Map<String, Object> toolResult = new HashMap<>();
+                                        toolResult.put("name", resp.name());
+                                        toolResult.put("responseData", resp.responseData());
+                                        toolResults.add(toolResult);
+                                    }
+                                    eventData.put("toolResults", toolResults);
+                                    shouldEmit = true;
                                 }
                             }
                             default -> shouldEmit = false;

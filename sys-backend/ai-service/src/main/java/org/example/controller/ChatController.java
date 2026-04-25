@@ -36,6 +36,6 @@ public class ChatController {
      */
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> streamChat(@RequestBody ChatRequest request) {
-        return chatService.streamChat(request);
+        return chatService.streamChatChunked(request);
     }
 }
