@@ -1312,7 +1312,6 @@ onUnmounted(() => {
 
 /* 消息通用样式 */
 .message-wrapper {
-  margin-bottom: 16px;
   max-width: 55%;
   line-height: 1.5;
   word-wrap: break-word;
@@ -1321,6 +1320,8 @@ onUnmounted(() => {
 
 .message-user {
   margin-left: auto !important;
+  margin-top: 16px;
+  margin-bottom: 16px;
 }
 
 .message-user .message-bubble {
@@ -1344,6 +1345,21 @@ onUnmounted(() => {
   border-radius: 14px 14px 14px 4px;
   will-change: transform;
   transform: translateZ(0);
+}
+
+/* 连续 AI 消息的圆角处理 */
+.message-bot + .message-bot .ai-message-wrapper {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  margin-top: -2px;
+  padding-top: 14px;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 4px;
+}
+
+.message-bot .ai-message-wrapper {
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 4px;
 }
 
 /* 折叠面板通用样式 */
@@ -1384,6 +1400,8 @@ onUnmounted(() => {
   padding: 8px 0 8px 20px;
   word-break: break-word;
   overflow-wrap: break-word;
+  max-height: 200px;
+  overflow-y: auto;
 }
 
 .collapsible-content pre {
