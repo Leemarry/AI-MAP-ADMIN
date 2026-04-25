@@ -1,10 +1,11 @@
 package org.example.controller;
 
+import org.example.model.chat.ChatRequest;
 import org.example.service.ChatService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
@@ -19,10 +20,8 @@ public class ChatController {
         this.chatService = chatService;
     }
 
-    @GetMapping("/stream")
-    public Flux<String> streamChat(
-            @RequestParam(value = "message", required = false, defaultValue = "你好") String message,
-            @RequestParam(value = "threadId", required = false) String threadId) {
-        return chatService.streamChat(message, threadId);
+    @PostMapping("/stream")
+    public Flux<String> streamChat(@RequestBody ChatRequest request) {
+        return chatService.streamChat(request);
     }
 }

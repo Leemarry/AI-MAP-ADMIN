@@ -6,6 +6,9 @@ import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
 import com.alibaba.cloud.ai.graph.streaming.OutputType;
 import com.alibaba.cloud.ai.graph.streaming.StreamingOutput;
+import org.example.factory.DynamicAgentFactory;
+import org.example.model.chat.ChatMetadata;
+import org.example.model.chat.ChatRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.AssistantMessage;
@@ -26,16 +29,26 @@ public class ChatService {
 
     private final ReactAgent chatAgent;
     private final ChatHistoryStorageService historyStorage;
+    private final DynamicAgentFactory dynamicAgentFactory;
 
     @Autowired
     public ChatService(
             @Qualifier("ChatAgent") ReactAgent chatAgent,
-            ChatHistoryStorageService historyStorage) {
+            ChatHistoryStorageService historyStorage,
+            DynamicAgentFactory dynamicAgentFactory) {
         this.chatAgent = chatAgent;
         this.historyStorage = historyStorage;
+        this.dynamicAgentFactory = dynamicAgentFactory;
     }
 
-    public Flux<String> streamChat(String message, String threadId) {
+    public Flux<String> streamChat(ChatRequest request) {
+        String message = request.getMessage();
+        String threadId = request.getThreadId();
+        ChatMetadata metadata = request.getMetadata();
+
+        boolean needDynamic = metadata != null && metadata.hasAnyEnabled();
+        ReactAgent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
+
         if (threadId == null || threadId.isBlank()) {
             threadId = UUID.randomUUID().toString();
             log.info("生成新的 threadId: {}", threadId);
@@ -54,7 +67,7 @@ public class ChatService {
         log.info("开始流式聊天, message: {}, threadId: {}", message, finalThreadId);
 
         try {
-            return chatAgent.stream(message, runnableConfig)
+            return agentToUse.stream(message, runnableConfig)
                     .doOnNext(nodeOutput -> {
                         if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                             historyStorage.saveNodeOutput(nodeOutput, finalThreadId);

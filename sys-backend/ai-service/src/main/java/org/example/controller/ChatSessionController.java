@@ -2,12 +2,18 @@ package org.example.controller;
 
 import org.example.common.Result;
 import org.example.model.ChatSession;
+import org.example.service.ChatHistoryStorageService;
+import org.example.service.ChatMessageRecord;
 import org.example.service.ChatSessionService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * 聊天会话控制器（AI服务）
@@ -18,10 +24,12 @@ import java.util.Map;
 @RequestMapping("/chat-sessions")
 public class ChatSessionController {
     private final ChatSessionService chatSessionService;
+    private final ChatHistoryStorageService historyStorage;
 
     @Autowired
-    public ChatSessionController(ChatSessionService chatSessionService) {
+    public ChatSessionController(ChatSessionService chatSessionService,ChatHistoryStorageService historyStorage) {
         this.chatSessionService = chatSessionService;
+        this.historyStorage = historyStorage;
     }
 
     /**
@@ -138,6 +146,70 @@ public class ChatSessionController {
         if (history == null) {
             return Result.error("获取聊天记录失败");
         }
+        getChatHistory2(threadId);
         return Result.success(history);
     }
+
+
+    @GetMapping("/history/{threadId}")
+    public ResponseEntity<Map<String, Object>> getChatHistory2(@PathVariable("threadId") String threadId) {
+        try {
+            List<ChatMessageRecord> records = historyStorage.getChatHistory(threadId);
+
+            if (records.isEmpty()) {
+                return ResponseEntity.ok(Map.of(
+                        "threadId", threadId,
+                        "messages", Collections.emptyList(),
+                        "messageCount", 0
+                ));
+            }
+
+            List<Map<String, Object>> messages = records.stream()
+                    .map(this::convertRecordToMap)
+                    .collect(Collectors.toList());
+
+            Map<String, Object> result = new HashMap<>();
+            result.put("threadId", threadId);
+            result.put("messages", messages);
+            result.put("messageCount", messages.size());
+
+            long reasoningCount = records.stream()
+                    .filter(r -> r.getMetadata() != null
+                            && r.getMetadata().get("reasoningContent") != null
+                            && !r.getMetadata().get("reasoningContent").toString().isEmpty())
+                    .count();
+            result.put("reasoningContentCount", reasoningCount);
+
+            return ResponseEntity.ok(result);
+
+        } catch (Exception e) {
+            Map<String, Object> error = new HashMap<>();
+            error.put("error", "Failed to retrieve chat history");
+            error.put("message", e.getMessage());
+            return ResponseEntity.internalServerError().body(error);
+        }
+    }
+
+    private Map<String, Object> convertRecordToMap(ChatMessageRecord record) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("messageType", record.getMessageType() != null ? record.getMessageType().name() : null);
+        data.put("textContent", record.getTextContent());
+        data.put("metadata", record.getMetadata());
+        data.put("timestamp", record.getTimestamp());
+
+        if (record.getToolCalls() != null && !record.getToolCalls().isEmpty()) {
+            data.put("toolCalls", record.getToolCalls());
+        }
+
+        if (record.getResponses() != null && !record.getResponses().isEmpty()) {
+            data.put("responses", record.getResponses());
+        }
+
+        if (record.getMedia() != null && !record.getMedia().isEmpty()) {
+            data.put("media", record.getMedia());
+        }
+
+        return data;
+    }
+
 }

@@ -132,11 +132,11 @@
               <button class="toolbar-btn" title="链接">
                 <i class="fa-solid fa-link"></i>
               </button>
-              <button class="toolbar-btn tag-btn" title="深度思考">
+              <button class="toolbar-btn tag-btn" title="深度思考" @click="thinkingEnabled = !thinkingEnabled" :class="{ active: thinkingEnabled }">
                 <i class="fa-solid fa-brain"></i><span>深度思考</span>
               </button>
-              <button class="toolbar-btn tag-btn" title="实时搜索">
-                <i class="fa-solid fa-magnifying-glass"></i><span>实时搜索</span>
+              <button class="toolbar-btn tag-btn" title="百度百科" @click="baiduBaikeEnabled = !baiduBaikeEnabled" :class="{ active: baiduBaikeEnabled }">
+                <i class="fa-solid fa-book"></i><span>百度百科</span>
               </button>
             </div>
             <div class="toolbar-right">
@@ -192,6 +192,8 @@ const threads = ref([])
 const hasMessages = ref(false)
 const tempThreadId = ref(null)
 const isTempIdUsed = ref(false)
+const thinkingEnabled = ref(false)
+const baiduBaikeEnabled = ref(false)
 
 const sortedThreads = computed(() => {
   return [...threads.value].sort((a, b) => {
@@ -346,7 +348,7 @@ const sendMessage = async () => {
 
   const botMsg = appendMsg('', 'bot')
   try {
-    const result = chatApi.streamChat(text, currentThreadId.value)
+    const result = chatApi.streamChat(text, currentThreadId.value, { thinking: thinkingEnabled.value, baiduBaike: baiduBaikeEnabled.value })
     for await (const chunk of result.stream()) {
       botMsg.textContent += chunk
       chatContainer.value.scrollTop = chatContainer.value.scrollHeight
@@ -1045,6 +1047,17 @@ onUnmounted(() => {
 
 .toolbar-btn.tag-btn:hover {
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.1);
+}
+
+.toolbar-btn.tag-btn.active {
+  color: #fff;
+  background-color: #0066cc;
+  box-shadow: 0 2px 8px rgba(0, 102, 204, 0.3);
+}
+
+.toolbar-btn.tag-btn.active:hover {
+  background-color: #0077ed;
+  box-shadow: 0 4px 16px rgba(0, 102, 204, 0.4);
 }
 
 .toolbar-btn.tag-btn i {

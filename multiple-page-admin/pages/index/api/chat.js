@@ -44,14 +44,13 @@ const deleteRequest = async (url) => {
 
 export const chatApi = {
   // 流式聊天
-  streamChat(message, threadId) {
-    const params = new URLSearchParams({ message })
-    if (threadId) params.append('threadId', threadId)
-    const url = `/ai/chat/stream?${params.toString()}`
+  streamChat(message, threadId, metadata = {}) {
+    const url = `/ai/chat/stream`
+    const body = { message, threadId, metadata }
 
     return {
       async *stream() {
-        const response = await fetch(url, { method: 'GET', headers: getAuthHeaders(), credentials: 'include' })
+        const response = await fetch(url, { method: 'POST', headers: getAuthHeaders(), credentials: 'include', body: JSON.stringify(body) })
         if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`)
 
         const reader = response.body.getReader()

@@ -1,5 +1,10 @@
+
+
+
 package org.example.tool;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.jsoup.Jsoup;
@@ -10,11 +15,19 @@ import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 
 import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 public class BingImageTool {
 
@@ -23,13 +36,23 @@ public class BingImageTool {
             .maximumSize(1000)
             .build();
 
+    private static final ExecutorService VALIDATION_EXECUTOR = Executors.newFixedThreadPool(5);
+
+    private static final ObjectMapper JSON_MAPPER = new ObjectMapper();
+
     public record BingImageResponse(
             String keyword,
-            List<String> imageUrls,
+            List<ImageInfo> images,
             String error
     ) {}
 
-    @Tool(description = "联网搜索必应图片，用于查找图片链接。支持搜索人物、风景、物品、动漫、标志等各类图片。返回多个图片URL。", returnDirect = false)
+    public record ImageInfo(
+            String url,
+            String title,
+            String source
+    ) {}
+
+    @Tool(description = "联网搜索必应图片，用于查找图片链接。支持搜索人物、风景、物品、动漫、标志等各类图片。返回已验证可访问的高清图片链接。", returnDirect = false)
     public String searchBingImage(@ToolParam(description = "搜索关键词") String keyword) {
         if (keyword == null || keyword.isBlank()) {
             return "关键词不能为空";
@@ -52,9 +75,15 @@ public class BingImageTool {
                     .timeout(10000)
                     .get();
 
-            List<String> imageUrls = extractImageUrls(doc);
+            List<String> rawUrls = extractHighResImageUrls(doc);
 
-            BingImageResponse resp = new BingImageResponse(keyword, imageUrls, null);
+            if (rawUrls.isEmpty()) {
+                return "未找到相关图片，请尝试其他关键词";
+            }
+
+            List<ImageInfo> validatedImages = validateImageUrls(rawUrls);
+
+            BingImageResponse resp = new BingImageResponse(keyword, validatedImages, null);
             CACHE.put(keyword, resp);
             return formatResponse(resp);
 
@@ -69,82 +98,136 @@ public class BingImageTool {
         }
     }
 
-    private List<String> extractImageUrls(Document doc) {
-        List<String> urls = new ArrayList<>();
+    private List<String> extractHighResImageUrls(Document doc) {
+        Set<String> urls = new LinkedHashSet<>();
 
-        Elements images = doc.select("img");
-        for (Element img : images) {
-            String src = img.attr("src");
-            String dataSrc = img.attr("data-src");
-            String href = img.attr("href");
-
-            if (!src.isEmpty() && isImageUrl(src) && !isIconOrLogo(src)) {
-                urls.add(src);
+        Elements iuscLinks = doc.select("a.iusc");
+        for (Element link : iuscLinks) {
+            String mAttr = link.attr("m");
+            if (!mAttr.isEmpty()) {
+                try {
+                    String imgUrl = extractMurlFromJson(mAttr);
+                    if (imgUrl != null && !imgUrl.isEmpty()) {
+                        urls.add(imgUrl);
+                    }
+                } catch (Exception ignored) {
+                    // 解析失败，尝试其他方法
+                }
             }
-            if (!dataSrc.isEmpty() && isImageUrl(dataSrc) && !urls.contains(dataSrc)) {
-                urls.add(dataSrc);
-            }
-            if (!href.isEmpty() && href.contains("?id=") && !urls.contains(href)) {
-                urls.add(href);
-            }
-
-            if (urls.size() >= 10) break;
+            if (urls.size() >= 20) break;
         }
 
-        Elements links = doc.select("a.iusc");
-        for (Element link : links) {
-            String m = link.attr("m");
-            if (!m.isEmpty()) {
-                int idx = m.indexOf("\"murl\":\"");
-                if (idx > 0) {
-                    int start = idx + 8;
-                    int end = m.indexOf("\"", start);
-                    if (end > start) {
-                        String imgUrl = m.substring(start, end);
-                        imgUrl = imgUrl.replace("\\/", "/");
-                        if (!urls.contains(imgUrl)) {
-                            urls.add(imgUrl);
-                        }
+        if (urls.isEmpty()) {
+            Elements images = doc.select("img");
+            for (Element img : images) {
+                String src = img.attr("src");
+                String dataSrc = img.attr("data-src");
+
+                String highResUrl = extractBestImageUrl(src, dataSrc);
+                if (highResUrl != null && !highResUrl.isEmpty()) {
+                    urls.add(highResUrl);
+                }
+                if (urls.size() >= 20) break;
+            }
+        }
+
+        return new ArrayList<>(urls);
+    }
+
+    private String extractMurlFromJson(String mAttr) {
+        try {
+            JsonNode node = JSON_MAPPER.readTree(mAttr);
+            String murl = node.path("murl").asText(null);
+            if (murl != null && !murl.isEmpty() && isValidImageUrl(murl)) {
+                return murl;
+            }
+
+            String turl = node.path("turl").asText(null);
+            if (turl != null && !turl.isEmpty() && isValidImageUrl(turl)) {
+                return turl;
+            }
+        } catch (Exception ignored) {
+            // 尝试字符串解析
+            int idx = mAttr.indexOf("\"murl\":\"");
+            if (idx > 0) {
+                int start = idx + 8;
+                int end = mAttr.indexOf("\"", start);
+                if (end > start) {
+                    String imgUrl = mAttr.substring(start, end);
+                    imgUrl = imgUrl.replace("\\/", "/");
+                    if (isValidImageUrl(imgUrl)) {
+                        return imgUrl;
                     }
                 }
             }
-            if (urls.size() >= 10) break;
         }
-
-        Elements thumbs = doc.select("div.imgpt a");
-        for (Element thumb : thumbs) {
-            String href = thumb.attr("href");
-            if (!href.isEmpty() && href.contains("梅花7d76")) {
-                String imgUrl = "https://cn.bing.com" + href;
-                if (!urls.contains(imgUrl)) {
-                    urls.add(imgUrl);
-                }
-            }
-            if (urls.size() >= 10) break;
-        }
-
-        return urls;
+        return null;
     }
 
-    private boolean isImageUrl(String url) {
+    private String extractBestImageUrl(String src, String dataSrc) {
+        String primary = dataSrc != null && !dataSrc.isEmpty() ? dataSrc : src;
+        if (primary != null && !primary.isEmpty() && isValidImageUrl(primary)) {
+            return primary;
+        }
+        return null;
+    }
+
+    private boolean isValidImageUrl(String url) {
         if (url == null || url.isEmpty()) return false;
         if (url.startsWith("/sa/") || url.startsWith("data:")) return false;
+
         String lower = url.toLowerCase();
-        return (lower.contains(".jpg") || lower.contains(".jpeg") ||
-                lower.contains(".png") || lower.contains(".gif") ||
-                lower.contains(".webp") || lower.contains(".bmp") ||
-                lower.contains("/th?id=") || lower.contains("sinakd") ||
-                lower.contains("photocdn") || lower.contains("nbd") ||
-                lower.contains("dtstatic")) &&
-                !lower.contains("icon") && !lower.contains("logo") &&
-                !lower.contains("favicon") && !lower.contains("feedback");
+        boolean hasImageExtension = lower.contains(".jpg") || lower.contains(".jpeg") ||
+                lower.contains(".png") || lower.contains(".webp") ||
+                lower.contains(".gif") || lower.contains("/th?id=") ||
+                lower.contains("photocdn") || lower.contains("nbd");
+
+        boolean notIconOrLogo = !lower.contains("icon") && !lower.contains("logo") &&
+                !lower.contains("favicon") && !lower.contains("feedback") &&
+                !lower.contains("toolbar");
+
+        return hasImageExtension && notIconOrLogo;
     }
 
-    private boolean isIconOrLogo(String url) {
-        if (url == null || url.isEmpty()) return true;
-        String lower = url.toLowerCase();
-        return lower.contains("icon") || lower.contains("logo") ||
-               lower.contains("favicon") || lower.contains("toolbar");
+    private List<ImageInfo> validateImageUrls(List<String> urls) {
+        List<CompletableFuture<ImageInfo>> futures = urls.stream()
+                .limit(15)
+                .map(url -> CompletableFuture.supplyAsync(() -> {
+                    if (isImageAccessible(url)) {
+                        return new ImageInfo(url, null, null);
+                    }
+                    return null;
+                }, VALIDATION_EXECUTOR))
+                .toList();
+
+        return futures.stream()
+                .map(CompletableFuture::join)
+                .filter(info -> info != null)
+                .limit(10)
+                .collect(Collectors.toList());
+    }
+
+    private boolean isImageAccessible(String imageUrl) {
+        try {
+            URL url = new URL(imageUrl);
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setRequestMethod("HEAD");
+            connection.setConnectTimeout(3000);
+            connection.setReadTimeout(3000);
+            connection.setRequestProperty("User-Agent", "Mozilla/5.0");
+
+            int responseCode = connection.getResponseCode();
+            connection.disconnect();
+
+            if (responseCode == 200) {
+                String contentType = connection.getContentType();
+                return contentType != null && contentType.toLowerCase().startsWith("image/");
+            }
+
+            return (responseCode >= 200 && responseCode < 400);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private String formatResponse(BingImageResponse resp) {
@@ -155,13 +238,14 @@ public class BingImageTool {
         StringBuilder sb = new StringBuilder();
         sb.append("【必应图片搜索: ").append(resp.keyword()).append("】\n\n");
 
-        List<String> urls = resp.imageUrls();
-        if (urls == null || urls.isEmpty()) {
-            sb.append("未找到相关图片");
+        List<ImageInfo> images = resp.images();
+        if (images == null || images.isEmpty()) {
+            sb.append("未找到相关图片，所有链接均无法访问");
         } else {
-            sb.append("找到 ").append(urls.size()).append(" 张图片：\n\n");
-            for (int i = 0; i < urls.size(); i++) {
-                sb.append(i + 1).append(". ").append(urls.get(i)).append("\n");
+            sb.append("找到 ").append(images.size()).append(" 张可访问的图片：\n\n");
+            for (int i = 0; i < images.size(); i++) {
+                ImageInfo img = images.get(i);
+                sb.append(i + 1).append(". ").append(img.url()).append("\n");
             }
         }
 

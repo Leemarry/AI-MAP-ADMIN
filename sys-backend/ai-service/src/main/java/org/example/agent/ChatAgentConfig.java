@@ -10,6 +10,7 @@ import com.alibaba.cloud.ai.graph.checkpoint.savers.redis.RedisSaver;
 import com.alibaba.cloud.ai.graph.skills.registry.SkillRegistry;
 import com.alibaba.cloud.ai.graph.skills.registry.classpath.ClasspathSkillRegistry;
 import org.example.config.OptimizedRedisSaver;
+import org.example.factory.DynamicAgentFactory;
 import org.example.hook.MemoryTrimmingHook;
 import org.example.tool.BaiduBaikeTool;
 import org.example.tool.TimeTools;
@@ -33,6 +34,12 @@ public class ChatAgentConfig {
     @Autowired
     @Qualifier("chatRedissonClient")
     private RedissonClient chatRedissonClient;
+
+    @Bean
+    public DynamicAgentFactory dynamicAgentFactory(
+            @Qualifier("doubaoChatModel") ChatModel doubaoChatModel) {
+        return new DynamicAgentFactory(doubaoChatModel, chatRedissonClient);
+    }
 
     @Bean(name = "ChatAgent")
     public ReactAgent chatAgent(
