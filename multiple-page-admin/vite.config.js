@@ -46,6 +46,9 @@ export default defineConfig({
       resolvers: [ElementPlusResolver()],
     }),
   ],
+  optimizeDeps: {
+    exclude: ['fontawesome-free'] // 跳过字体优化
+  },
   resolve: {
     alias: {
       '@index': fileURLToPath(new URL('./pages/index', import.meta.url)),

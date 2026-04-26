@@ -83,172 +83,185 @@
       </div>
     </div>
 
-    <!-- 主聊天区域 -->
-    <div class="main-wrapper">
-      <!-- 顶部导航 -->
-      <div class="top-nav">
-        <div class="nav-left">
-          <button class="menu-btn" @click="toggleSidebar">
-            <i class="fa-solid fa-bars"></i>
-          </button>
-          <button class="menu-btn" @click="createNewChat">
-            <i class="fa-solid fa-plus"></i>
-          </button>
-        </div>
-        <div class="nav-title">{{ currentThreadName }}</div>
-        <button class="top-right-btn" @click="goBack">
-          <i class="fa-solid fa-arrow-left"></i>
-        </button>
-      </div>
-
-      <!-- 消息列表区域 - 使用 v-for 响应式渲染，不再操作 DOM -->
-      <div class="chat-container" :class="{ show: hasMessages }" ref="chatContainerRef">
-        <!-- 骨架屏 -->
-        <div v-if="loadingHistory" class="skeleton-wrapper">
-          <div class="skeleton-message skeleton-bot"></div>
-          <div class="skeleton-message skeleton-user"></div>
-          <div class="skeleton-message skeleton-bot"></div>
-          <div class="skeleton-message skeleton-user"></div>
-        </div>
-
-        <!-- 消息列表 - 核心：使用 messageList 响应式数据 + v-for 渲染 -->
-        <div
-          v-for="msg in messageList"
-          :key="msg.id"
-          class="message-wrapper"
-          :class="msg.type === 'user' ? 'message-user' : 'message-bot'"
-        >
-          <!-- 用户消息 -->
-          <template v-if="msg.type === 'user'">
-            <div class="message-bubble">{{ msg.textContent }}</div>
-          </template>
-
-          <!-- AI 助手消息 -->
-          <template v-else>
-            <div class="ai-message-wrapper">
-              <!-- 思考内容折叠面板 -->
-              <div v-if="msg.reasoningContent || msg.status === 'streaming'" class="collapsible-panel thinking-panel">
-                <div class="collapsible-header" @click="toggleCollapsed(msg, 'thinking')">
-                  <i class="fa-solid fa-lightbulb"></i>
-                  <span class="collapsible-title">{{ msg.thinkingFinished ? '已完成思考' : '思考中...' }}</span>
-                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'thinking') }"></i>
-                </div>
-                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'thinking')">
-                  <div class="reasoning-text">{{ msg.reasoningContent || '' }}</div>
-                </div>
-              </div>
-
-              <!-- 工具调用折叠面板列表 -->
-              <div
-                v-for="(tool, idx) in msg.toolCalls"
-                :key="'tool-' + idx"
-                class="collapsible-panel tool-panel"
-              >
-                <div class="collapsible-header" @click="toggleCollapsed(msg, 'tool', idx)">
-                  <i class="fa-solid fa-wrench"></i>
-                  <span class="collapsible-title">已调用工具: {{ tool.function?.name || 'unknown' }}</span>
-                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'tool', idx) }"></i>
-                </div>
-                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'tool', idx)">
-                  <pre>{{ tool.function?.arguments || '' }}</pre>
-                </div>
-              </div>
-
-              <!-- 工具结果折叠面板列表 -->
-              <div
-                v-for="(result, idx) in msg.toolResults"
-                :key="'result-' + idx"
-                class="collapsible-panel tool-result-panel"
-              >
-                <div class="collapsible-header" @click="toggleCollapsed(msg, 'result', idx)">
-                  <i class="fa-solid fa-circle-check"></i>
-                  <span class="collapsible-title">工具结果: {{ result.name || 'unknown' }}</span>
-                  <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'result', idx) }"></i>
-                </div>
-                <div class="collapsible-content" v-show="!getCollapsedState(msg, 'result', idx)">
-                  <pre>{{ typeof result.responseData === 'string' ? result.responseData : JSON.stringify(result.responseData, null, 2) }}</pre>
-                </div>
-              </div>
-
-              <!-- AI 正式回复内容（Markdown 渲染） -->
-              <div
-                class="reply-content markdown-body"
-                v-if="msg.textContent"
-                v-html="renderMarkdown(msg.textContent)"
-              ></div>
-
-              <!-- 流式加载中状态 -->
-              <div v-if="msg.status === 'streaming' && !msg.textContent && !msg.reasoningContent" class="loading-dots">
-                <span></span><span></span><span></span>
-              </div>
-            </div>
-          </template>
-        </div>
-      </div>
-
-      <!-- 空状态欢迎页 -->
-      <div class="main-content" ref="emptyState" :class="{ hide: hasMessages }">
-        <svg class="empty-icon" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z"></path>
-          <path d="M18 4L18.5 6L20 6.5L18.5 7L18 9L17.5 7L16 6.5L17.5 6L18 4Z"></path>
-          <path d="M18 14L18.5 16L20 16.5L18.5 17L18 19L17.5 17L16 16.5L17.5 16L18 14Z"></path>
-        </svg>
-        <div class="welcome-title">欢迎回来!</div>
-        <div class="welcome-desc">你可以继续之前的对话，也可以开始新的对话。</div>
-      </div>
-
-      <!-- 输入区域 -->
-      <div class="input-area">
-        <div class="input-card" :class="{ focused: isInputFocused }">
-          <div class="input-top">
-            <textarea
-              ref="inputBox"
-              class="message-input"
-              placeholder="给 Chatmoe 发送消息"
-              rows="1"
-              @input="handleInput"
-              @keydown="handleKeypress"
-              @focus="isInputFocused = true"
-              @blur="isInputFocused = false"
-            ></textarea>
+    <!-- 内容区域 -->
+    <div class="content-area" :class="{ 'with-map': mapVisible }">
+      <!-- 主聊天区域 -->
+      <div class="main-wrapper">
+        <!-- 顶部导航 -->
+        <div class="top-nav">
+          <div class="nav-left">
+            <button class="menu-btn" @click="toggleSidebar">
+              <i class="fa-solid fa-bars"></i>
+            </button>
+            <button class="menu-btn" @click="createNewChat">
+              <i class="fa-solid fa-plus"></i>
+            </button>
           </div>
-          <div class="input-bottom">
-            <div class="toolbar-left">
-              <button class="toolbar-btn" title="相机">
-                <i class="fa-solid fa-camera"></i>
-              </button>
-              <button class="toolbar-btn" title="链接">
-                <i class="fa-solid fa-link"></i>
-              </button>
-              <button class="toolbar-btn tag-btn" title="深度思考" @click="thinkingEnabled = !thinkingEnabled" :class="{ active: thinkingEnabled }">
+          <div class="nav-title">{{ currentThreadName }}</div>
+          <button class="top-right-btn" @click="goBack">
+            <i class="fa-solid fa-arrow-left"></i>
+          </button>
+        </div>
+
+        <!-- 消息列表区域 - 使用 v-for 响应式渲染，不再操作 DOM -->
+        <div class="chat-container" :class="{ show: hasMessages }" ref="chatContainerRef">
+          <!-- 骨架屏 -->
+          <div v-if="loadingHistory" class="skeleton-wrapper">
+            <div class="skeleton-message skeleton-bot"></div>
+            <div class="skeleton-message skeleton-user"></div>
+            <div class="skeleton-message skeleton-bot"></div>
+            <div class="skeleton-message skeleton-user"></div>
+          </div>
+
+          <!-- 消息列表 - 核心：使用 messageList 响应式数据 + v-for 渲染 -->
+          <div
+            v-for="msg in messageList"
+            :key="msg.id"
+            class="message-wrapper"
+            :class="msg.type === 'user' ? 'message-user' : 'message-bot'"
+          >
+            <!-- 用户消息 -->
+            <template v-if="msg.type === 'user'">
+              <div class="message-bubble">{{ msg.textContent }}</div>
+            </template>
+
+            <!-- AI 助手消息 -->
+            <template v-else>
+              <div class="ai-message-wrapper">
+                <!-- 思考内容折叠面板 -->
+                <div v-if="msg.reasoningContent || msg.status === 'streaming'" class="collapsible-panel thinking-panel">
+                  <div class="collapsible-header" @click="toggleCollapsed(msg, 'thinking')">
+                    <i class="fa-solid fa-lightbulb"></i>
+                    <span class="collapsible-title">{{ msg.thinkingFinished ? '已完成思考' : '思考中...' }}</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'thinking') }"></i>
+                  </div>
+                  <div class="collapsible-content" v-show="!getCollapsedState(msg, 'thinking')">
+                    <div class="reasoning-text">{{ msg.reasoningContent || '' }}</div>
+                  </div>
+                </div>
+
+                <!-- 工具调用折叠面板列表 -->
+                <div
+                  v-for="(tool, idx) in msg.toolCalls"
+                  :key="'tool-' + idx"
+                  class="collapsible-panel tool-panel"
+                >
+                  <div class="collapsible-header" @click="toggleCollapsed(msg, 'tool', idx)">
+                    <i class="fa-solid fa-wrench"></i>
+                    <span class="collapsible-title">已调用工具: {{ tool.function?.name || 'unknown' }}</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'tool', idx) }"></i>
+                  </div>
+                  <div class="collapsible-content" v-show="!getCollapsedState(msg, 'tool', idx)">
+                    <pre>{{ tool.function?.arguments || '' }}</pre>
+                  </div>
+                </div>
+
+                <!-- 工具结果折叠面板列表 -->
+                <div
+                  v-for="(result, idx) in msg.toolResults"
+                  :key="'result-' + idx"
+                  class="collapsible-panel tool-result-panel"
+                >
+                  <div class="collapsible-header" @click="toggleCollapsed(msg, 'result', idx)">
+                    <i class="fa-solid fa-circle-check"></i>
+                    <span class="collapsible-title">工具结果: {{ result.name || 'unknown' }}</span>
+                    <i class="fa-solid fa-chevron-down arrow-icon" :class="{ rotated: !getCollapsedState(msg, 'result', idx) }"></i>
+                  </div>
+                  <div class="collapsible-content" v-show="!getCollapsedState(msg, 'result', idx)">
+                    <pre>{{ typeof result.responseData === 'string' ? result.responseData : JSON.stringify(result.responseData, null, 2) }}</pre>
+                  </div>
+                </div>
+
+                <!-- AI 正式回复内容（Markdown 渲染） -->
+                <div
+                  class="reply-content markdown-body"
+                  v-if="msg.textContent"
+                  v-html="renderMarkdown(msg.textContent)"
+                ></div>
+
+                <!-- 流式加载中状态 -->
+                <div v-if="msg.status === 'streaming' && !msg.textContent && !msg.reasoningContent" class="loading-dots">
+                  <span></span><span></span><span></span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <!-- 空状态欢迎页 -->
+        <div class="main-content" ref="emptyState" :class="{ hide: hasMessages }">
+          <svg class="empty-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 2L13.5 8.5L20 10L13.5 11.5L12 18L10.5 11.5L4 10L10.5 8.5L12 2Z"></path>
+            <path d="M18 4L18.5 6L20 6.5L18.5 7L18 9L17.5 7L16 6.5L17.5 6L18 4Z"></path>
+            <path d="M18 14L18.5 16L20 16.5L18.5 17L18 19L17.5 17L16 16.5L17.5 16L18 14Z"></path>
+          </svg>
+          <div class="welcome-title">欢迎回来!</div>
+          <div class="welcome-desc">你可以继续之前的对话，也可以开始新的对话。</div>
+        </div>
+
+        <!-- 输入区域 -->
+        <div class="input-area">
+          <div class="input-card" :class="{ focused: isInputFocused }">
+            <div class="input-top">
+              <textarea
+                ref="inputBox"
+                class="message-input"
+                placeholder="给 Chatmoe 发送消息"
+                rows="1"
+                @input="handleInput"
+                @keydown="handleKeypress"
+                @focus="isInputFocused = true"
+                @blur="isInputFocused = false"
+              ></textarea>
+            </div>
+            <div class="input-bottom">
+              <div class="toolbar-left">
+                <button class="toolbar-btn" title="相机">
+                  <i class="fa-solid fa-camera"></i>
+                </button>
+                <button class="toolbar-btn" title="链接">
+                  <i class="fa-solid fa-link"></i>
+                </button>
+                <button class="toolbar-btn tag-btn" title="深度思考" @click="thinkingEnabled = !thinkingEnabled" :class="{ active: thinkingEnabled }">
                 <i class="fa-solid fa-brain"></i><span>深度思考</span>
-              </button>
-              <button class="toolbar-btn tag-btn" title="百度百科" @click="baiduBaikeEnabled = !baiduBaikeEnabled" :class="{ active: baiduBaikeEnabled }">
-                <i class="fa-solid fa-book"></i><span>百度百科</span>
-              </button>
-            </div>
-            <div class="toolbar-right">
-              <div class="switch-btns" ref="rightIcons" v-if="!isRecording">
-                <button class="toolbar-btn" title="语音" @click="toggleVoiceRecording">
-                  <i class="fa-solid fa-microphone"></i>
                 </button>
-                <button class="toolbar-btn" title="更多">
-                  <i class="fa-solid fa-ellipsis"></i>
+                <button class="toolbar-btn tag-btn" title="百度百科" @click="baiduBaikeEnabled = !baiduBaikeEnabled" :class="{ active: baiduBaikeEnabled }">
+                 <i class="fa-solid fa-book-atlas"></i><span>百度百科</span>
                 </button>
               </div>
-              <div v-if="isRecording">
-                <button class="toolbar-btn recording-btn" title="点击停止录入并发送" @click="toggleVoiceRecording">
-                  <i class="fa-solid fa-ellipsis"></i>
+              <div class="toolbar-right">
+                <div class="switch-btns" ref="rightIcons" v-if="!isRecording">
+                  <button class="toolbar-btn" title="语音" @click="toggleVoiceRecording">
+                    <i class="fa-solid fa-microphone"></i>
+                  </button>
+                  <button class="toolbar-btn" title="更多">
+                    <i class="fa-solid fa-ellipsis"></i>
+                  </button>
+                </div>
+                <div v-if="isRecording">
+                  <button class="toolbar-btn recording-btn" title="点击停止录入并发送" @click="toggleVoiceRecording">
+                    <i class="fa-solid fa-ellipsis"></i>
+                  </button>
+                </div>
+                <button class="toolbar-btn send-btn" ref="sendBtn" v-show="!isRecording && hasText" @click="sendMessage" title="发送">
+                  <i class="fa-solid fa-arrow-up"></i>
                 </button>
               </div>
-              <button class="toolbar-btn send-btn" ref="sendBtn" v-show="!isRecording && hasText" @click="sendMessage" title="发送">
-                <i class="fa-solid fa-arrow-up"></i>
-              </button>
             </div>
           </div>
         </div>
+      </div>
+
+      <!-- 地图面板 -->
+      <div class="map-panel" v-if="mapVisible">
+        <MapContainer />
       </div>
     </div>
+
+    <!-- 地图切换按钮 -->
+    <button class="map-toggle-btn" @click="toggleMap" title="地图">
+      <i :class="mapVisible ? 'fa-solid fa-xmark' : 'fa-solid fa-map'"></i>
+    </button>
   </div>
 </template>
 
@@ -262,15 +275,16 @@ import { useChatSidebarStore } from '../../stores/chatSidebar'
 import { chatApi } from '../../api/chat'
 import { ElMessageBox } from 'element-plus'
 import { md, renderMarkdown, clearMarkdownCache, markdownCache } from './utils/markdown-renderer'
-import { 
-  streamUpdateBuffer, 
-  scheduleStreamUpdate, 
-  pushToStreamBuffer, 
+import {
+  streamUpdateBuffer,
+  scheduleStreamUpdate,
+  pushToStreamBuffer,
   scheduleScrollToBottom,
-  clearStreamBuffer 
+  clearStreamBuffer
 } from './utils/raf-throttle'
 import './styles/markdown-styles.css'
 import StreamWorker from './workers/stream-worker.js?worker'
+import MapContainer from './components/MapContainer.vue'
 
 // ============================================================
 // WebWorker 管理
@@ -366,6 +380,11 @@ const isTempIdUsed = ref(false)
 const thinkingEnabled = ref(false)
 const baiduBaikeEnabled = ref(false)
 const loadingHistory = ref(false)
+const mapVisible = ref(false)
+
+const toggleMap = () => {
+  mapVisible.value = !mapVisible.value
+}
 
 // ============================================================
 // 响应式消息列表 - 核心数据驱动方案
@@ -1726,5 +1745,58 @@ onUnmounted(() => {
   text-align: center;
   line-height: 1.6;
   white-space: nowrap;
+}
+
+.content-area {
+  flex: 1;
+  display: flex;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.content-area.with-map .main-wrapper {
+  width: 50%;
+  transition: width 0.3s ease;
+}
+
+.main-wrapper {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  transition: width 0.3s ease;
+}
+
+.map-panel {
+  width: 50%;
+  height: 100vh;
+  border-left: 1px solid #e5e6eb;
+  background: #fff;
+}
+
+.map-toggle-btn {
+  position: fixed;
+  bottom: 100px;
+  right: 24px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid #e5e6eb;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 1000;
+  transition: all 0.2s ease;
+  color: #666;
+  font-size: 18px;
+}
+
+.map-toggle-btn:hover {
+  background: #f5f5f5;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+  color: #333;
 }
 </style>

@@ -38,4 +38,7 @@ public class ChatController {
     public Flux<ServerSentEvent<String>> streamChat(@RequestBody ChatRequest request) {
         return chatService.streamChatChunked(request);
     }
+
+
+    // v1/upload 接口 用于文件上传  支持多个文件上传
 }

@@ -58,6 +58,8 @@ minio:
   accessKey: minioadmin
   secretKey: minioadmin
   bucketName: file-bucket
+  # 用于存储临时文件的桶
+  tmpBucketName: tmp-bucket
 
 # ###########################################################
 # MyBatis-Plus 配置

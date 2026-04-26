@@ -39,6 +39,58 @@ public class MinioController {
     @Autowired
     private MinioStorageService minioStorageService;
 
+
+
+
+    @PostMapping("/upload")
+    public Result<File> tempupload(@RequestParam("file") MultipartFile file,
+                               @RequestParam(value = "businessType", required = false) String businessType,
+                               @RequestParam(value = "businessId", required = false) Long businessId,
+                                   @RequestParam(value = "tempUserId", required = false) String tempUserId,
+                                   @RequestParam(value = "tempUserName", required = false) String tempUserName,
+                               HttpServletRequest request) {
+        try {
+            String md5 = Md5Util.getFileMd5(file.getInputStream());
+            File existFile = fileService.getByMd5(md5);
+            if (existFile != null) {
+                return Result.success(existFile);
+            }
+
+
+            // ==========================================
+            // 这里直接获取当前登录用户！！！
+            // ==========================================
+            VerifyResponse user = UserContext.get();
+
+            // 获取用户ID
+            Long userId = user.getUserId(); // 上传用户ID，关联 users 表
+            // 获取用户名
+            String username = user.getUsername();
+
+            System.out.println("当前登录用户ID：" + userId);
+
+            String filePath = minioStorageService.uploadFile(file, businessType, businessId);
+
+            File fileEntity = new File();
+            fileEntity.setFileName(file.getOriginalFilename());
+            fileEntity.setFilePath(filePath);
+            fileEntity.setFileSize(file.getSize());
+            fileEntity.setFileType(FileUtil.getContentType(file));
+            fileEntity.setFileExt(FileUtil.getFileExtension(file.getOriginalFilename()));
+            fileEntity.setMd5(md5);
+            fileEntity.setStorageType(StorageTypeEnum.MINIO.getCode());
+            fileEntity.setUploadUserId(userId);
+            fileEntity.setBusinessType(businessType);
+            fileEntity.setBusinessId(businessId);
+            fileEntity.setStatus(FileStatusEnum.NORMAL.getCode());
+
+            fileService.save(fileEntity);
+            return Result.success(fileEntity);
+        } catch (Exception e) {
+            return Result.error("文件上传失败: " + e.getMessage());
+        }
+    }
+
     /**
      * 上传文件到 MinIO 存储
      * <p>
@@ -60,7 +112,6 @@ public class MinioController {
     public Result<File> upload(@RequestParam("file") MultipartFile file,
                                @RequestParam(value = "businessType", required = false) String businessType,
                                @RequestParam(value = "businessId", required = false) Long businessId,
-
                                HttpServletRequest request) {
         try {
             String md5 = Md5Util.getFileMd5(file.getInputStream());
