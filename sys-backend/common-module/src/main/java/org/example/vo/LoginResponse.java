@@ -22,4 +22,8 @@ public class LoginResponse {
     private String nickname;
     
     private String ticket;
+    
+    private String portalUrl;
+
+    private String avatarUrl;
 }

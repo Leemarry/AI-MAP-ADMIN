@@ -42,7 +42,7 @@ public class MinioController {
 
 
 
-    @PostMapping("/upload")
+    @PostMapping("/tempupload")
     public Result<File> tempupload(@RequestParam("file") MultipartFile file,
                                @RequestParam(value = "businessType", required = false) String businessType,
                                @RequestParam(value = "businessId", required = false) Long businessId,

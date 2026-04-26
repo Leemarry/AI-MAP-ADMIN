@@ -6,6 +6,8 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import viteCompression from "vite-plugin-compression"
+import VueDevTools from 'vite-plugin-vue-devtools' // 引入 VueDevTools 插件
+
 
 export default defineConfig({
   server: {
@@ -31,6 +33,7 @@ export default defineConfig({
     }
   },
   plugins: [
+    VueDevTools(), // 必须放在 vue() 前面
     vue(),
     viteCompression({
       verbose: true,

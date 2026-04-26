@@ -6,56 +6,32 @@
           <h1 class="login-title">单点登录</h1>
           <p class="login-subtitle">统一身份认证系统</p>
         </div>
-        
-        <el-form
-          ref="loginFormRef"
-          :model="loginForm"
-          :rules="loginRules"
-          class="login-form"
-          @keyup.enter="handleLogin"
-        >
+
+        <el-form ref="loginFormRef" :model="loginForm" :rules="loginRules" class="login-form"
+          @keyup.enter="handleLogin">
           <el-form-item prop="username">
-            <el-input
-              v-model="loginForm.username"
-              placeholder="请输入用户名"
-              size="large"
-              prefix-icon="User"
-              clearable
-            />
+            <el-input v-model="loginForm.username" placeholder="请输入用户名" size="large" prefix-icon="User" clearable />
           </el-form-item>
-          
+
           <el-form-item prop="password">
-            <el-input
-              v-model="loginForm.password"
-              type="password"
-              placeholder="请输入密码"
-              size="large"
-              prefix-icon="Lock"
-              show-password
-              clearable
-            />
+            <el-input v-model="loginForm.password" type="password" placeholder="请输入密码" size="large" prefix-icon="Lock"
+              show-password clearable />
           </el-form-item>
-          
+
           <el-form-item>
             <div class="form-options">
               <el-checkbox v-model="loginForm.remember">记住我</el-checkbox>
               <a href="#" class="forgot-link">忘记密码？</a>
             </div>
           </el-form-item>
-          
+
           <el-form-item>
-            <el-button
-              type="primary"
-              size="large"
-              :loading="loading"
-              class="login-button"
-              @click="handleLogin"
-            >
+            <el-button type="primary" size="large" :loading="loading" class="login-button" @click="handleLogin">
               {{ loading ? '登录中...' : '登 录' }}
             </el-button>
           </el-form-item>
         </el-form>
-        
+
         <div class="login-footer">
           <p class="footer-text">
             登录即表示您同意我们的
@@ -65,7 +41,7 @@
           </p>
         </div>
       </div>
-      
+
       <div class="login-card checking-card" v-else>
         <div class="checking-content">
           <div class="loading-spinner"></div>
@@ -124,11 +100,11 @@ const tryGetTicketByCookie = async () => {
     //   console.log('未找到 sso_ticket cookie')
     //   return false
     // }
-    
+
     console.log('找到 ticket，尝试获取 ticket')
     const ticket = await request.get('/sso/auth/getTicket')
     console.log('获取到 ticket:', ticket)
-    
+
     if (redirectUrl) {
       const separator = redirectUrl.includes('?') ? '&' : '?'
       window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
@@ -143,33 +119,40 @@ const tryGetTicketByCookie = async () => {
 
 const handleLogin = async () => {
   if (!loginFormRef.value) return
-  
+
   try {
     await loginFormRef.value.validate()
     loading.value = true
-    
+
     const response = await request.post('/sso/auth/login', {
       username: loginForm.username,
       password: loginForm.password
     })
     console.log('response', response)
     const { ticket } = response
-    
+
     if (loginForm.remember) {
       localStorage.setItem('rememberUsername', loginForm.username)
     } else {
       localStorage.removeItem('rememberUsername')
     }
-    
+
     ElMessage.success('登录成功')
-    
+
     if (redirectUrl) {
       const separator = redirectUrl.includes('?') ? '&' : '?'
-      window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
+      console.log('redirectUrl', redirectUrl, ticket)
+      setTimeout(() => {
+              window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
+      }, 2033);
+      
     } else {
-      window.location.href = '/index.html'
+      setTimeout(() => {
+        router.push('/portal')
+      }, 2022);
+      
     }
-    
+
   } catch (error) {
     console.error('登录失败:', error)
     if (error !== false) {
@@ -194,14 +177,14 @@ onMounted(async () => {
     redirectUrl = decodeURIComponent(redirectUrl)
   }
   initRememberUsername()
-  
-  if (redirectUrl) {
-    checking.value = true
-    const success = await tryGetTicketByCookie()
-    if (!success) {
-      checking.value = false
-    }
-  }
+
+  // if (redirectUrl) {
+  //   checking.value = true
+  //   const success = await tryGetTicketByCookie()
+  //   if (!success) {
+  //     checking.value = false
+  //   }
+  // }
 })
 </script>
 
@@ -334,7 +317,7 @@ onMounted(async () => {
   .login-card {
     padding: 32px 24px;
   }
-  
+
   .login-title {
     font-size: 28px;
   }
@@ -362,8 +345,13 @@ onMounted(async () => {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .checking-text {
