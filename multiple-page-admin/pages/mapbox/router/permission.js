@@ -2,7 +2,7 @@ import router from './index'
 import { createSSOGuard } from '@/utils/sso'
 
 const ssoGuard = createSSOGuard({
-  ssoLoginUrl: 'http://localhost:8025/#/login',
+  ssoLoginUrl: import.meta.env.VITE_SSO_LOGIN_URL,
   appLoginUrl: '/sso/auth/verifyTicket'
 })
 

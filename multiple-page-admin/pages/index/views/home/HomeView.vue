@@ -46,11 +46,48 @@
 </template>
 
 <script setup>
+const tokenKey = import.meta.env.VITE_USER_TOKEN_KEY
+const ssoLoginUrl = import.meta.env.VITE_SSO_LOGIN_URL
+
 const navigateToAdmin = () => {
+  const token = localStorage.getItem(tokenKey)
+  if (!token) {
+    const redirect = encodeURIComponent(window.location.origin + '/admin.html')
+    const hashIndex = ssoLoginUrl.indexOf('#')
+    let redirectUrl
+    if (hashIndex !== -1) {
+      const base = ssoLoginUrl.substring(0, hashIndex)
+      const hash = ssoLoginUrl.substring(hashIndex)
+      const separator = base.includes('?') ? '&' : '?'
+      redirectUrl = `${base}${separator}redirect=${redirect}${hash}`
+    } else {
+      const separator = ssoLoginUrl.includes('?') ? '&' : '?'
+      redirectUrl = `${ssoLoginUrl}${separator}redirect=${redirect}`
+    }
+    window.location.href = redirectUrl
+    return
+  }
   window.location.href = '/admin.html'
 }
 
 const navigateToMapbox = () => {
+  const token = localStorage.getItem(tokenKey)
+  if (!token) {
+    const redirect = encodeURIComponent(window.location.origin + '/mapbox.html')
+    const hashIndex = ssoLoginUrl.indexOf('#')
+    let redirectUrl
+    if (hashIndex !== -1) {
+      const base = ssoLoginUrl.substring(0, hashIndex)
+      const hash = ssoLoginUrl.substring(hashIndex)
+      const separator = base.includes('?') ? '&' : '?'
+      redirectUrl = `${base}${separator}redirect=${redirect}${hash}`
+    } else {
+      const separator = ssoLoginUrl.includes('?') ? '&' : '?'
+      redirectUrl = `${ssoLoginUrl}${separator}redirect=${redirect}`
+    }
+    window.location.href = redirectUrl
+    return
+  }
   window.location.href = '/mapbox.html'
 }
 </script>

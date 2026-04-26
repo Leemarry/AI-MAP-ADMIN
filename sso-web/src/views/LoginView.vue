@@ -82,7 +82,35 @@ const loginRules = {
 
 const loading = ref(false)
 const checking = ref(false)
-let redirectUrl = ''
+const redirectUrl = ref('')
+
+const getQueryParamFromUrl = (url, key) => {
+  let searchString = ''
+
+  const hashIndex = url.indexOf('#')
+  if (hashIndex !== -1) {
+    const hashPart = url.substring(hashIndex + 1)
+    const queryIndex = hashPart.indexOf('?')
+    if (queryIndex !== -1) {
+      searchString = hashPart.substring(queryIndex + 1)
+    }
+  }
+
+  if (!searchString) {
+    const queryIndex = url.indexOf('?')
+    if (queryIndex !== -1) {
+      const hashIndex2 = url.indexOf('#', queryIndex)
+      searchString = hashIndex2 !== -1
+        ? url.substring(queryIndex + 1, hashIndex2)
+        : url.substring(queryIndex + 1)
+    }
+  }
+
+  if (!searchString) return null
+
+  const params = new URLSearchParams(searchString)
+  return params.get(key)
+}
 
 const getCookie = (name) => {
   const value = `; ${document.cookie}`
@@ -105,9 +133,9 @@ const tryGetTicketByCookie = async () => {
     const ticket = await request.get('/sso/auth/getTicket')
     console.log('获取到 ticket:', ticket)
 
-    if (redirectUrl) {
-      const separator = redirectUrl.includes('?') ? '&' : '?'
-      window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
+    if (redirectUrl.value) {
+      const separator = redirectUrl.value.includes('?') ? '&' : '?'
+      window.location.href = `${redirectUrl.value}${separator}ticket=${ticket}`
       return true
     }
     return false
@@ -139,18 +167,18 @@ const handleLogin = async () => {
 
     ElMessage.success('登录成功')
 
-    if (redirectUrl) {
-      const separator = redirectUrl.includes('?') ? '&' : '?'
-      console.log('redirectUrl', redirectUrl, ticket)
+    if (redirectUrl.value) {
+      const separator = redirectUrl.value.includes('?') ? '&' : '?'
+      console.log('redirectUrl', redirectUrl.value, ticket)
       setTimeout(() => {
-              window.location.href = `${redirectUrl}${separator}ticket=${ticket}`
-      }, 2033);
-      
+        window.location.href = `${redirectUrl.value}${separator}ticket=${ticket}`
+      }, 3223);
+
     } else {
       setTimeout(() => {
         router.push('/portal')
-      }, 2022);
-      
+      }, 2222);
+
     }
 
   } catch (error) {
@@ -172,13 +200,15 @@ const initRememberUsername = () => {
 }
 
 onMounted(async () => {
-  redirectUrl = route.query.redirect || ''
-  if (redirectUrl) {
-    redirectUrl = decodeURIComponent(redirectUrl)
+  let redirect = route.query.redirect || getQueryParamFromUrl(window.location.href, 'redirect')
+  if (redirect) {
+    redirectUrl.value = decodeURIComponent(redirect)
   }
+  console.log("重定向",redirectUrl.value);
+  
   initRememberUsername()
 
-  // if (redirectUrl) {
+  // if (redirectUrl.value) { 
   //   checking.value = true
   //   const success = await tryGetTicketByCookie()
   //   if (!success) {

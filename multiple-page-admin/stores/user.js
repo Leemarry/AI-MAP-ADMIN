@@ -5,6 +5,7 @@ const TOKEN_KEY = import.meta.env.VITE_USER_TOKEN_KEY
 export const useUserStore = defineStore('user', () => {
   const token = ref(localStorage.getItem(TOKEN_KEY) || '')
   const userInfo = ref(null)
+  const isLoggingOut = ref(false)
 
   const isLoggedIn = computed(() => !!token.value)
 
@@ -22,17 +23,29 @@ export const useUserStore = defineStore('user', () => {
   }
 
   const logout = () => {
+    isLoggingOut.value = true
     token.value = ''
     userInfo.value = null
     localStorage.removeItem(TOKEN_KEY)
   }
 
+  const resetLogoutState = () => {
+    isLoggingOut.value = false
+  }
+
   return {
     token,
     userInfo,
+    isLoggingOut,
     isLoggedIn,
     setToken,
     setUserInfo,
-    logout
+    logout,
+    resetLogoutState
+  }
+}, {
+  persist: {
+    key: 'user-store',
+    paths: ['userInfo']
   }
 })

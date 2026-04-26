@@ -36,12 +36,17 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
         </dependency>
-
+        <!-- Redisson 客户端（用于分布式锁等） -->
         <dependency>
             <groupId>org.redisson</groupId>
             <artifactId>redisson</artifactId>
             <version>${redission.version}</version>
             <optional>true</optional>
+        </dependency>
+        <!-- 添加 Redis 向量数据库依赖 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-vector-store-redis</artifactId>
         </dependency>
         <!-- OpenAI ChatModel 支持 -->
         <dependency>

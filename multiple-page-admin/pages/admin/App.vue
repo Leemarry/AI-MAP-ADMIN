@@ -78,8 +78,9 @@
         <div class="header-right">
           <el-dropdown>
             <span class="user-info">
-              <el-avatar :size="32">A</el-avatar>
-              <span>Admin</span>
+              <el-avatar v-if="userStore.userInfo?.avatarUrl" :size="32" :src="userStore.userInfo.avatarUrl" />
+              <el-avatar v-else :size="32">{{ displayAvatar }}</el-avatar>
+              <span>{{ displayName }}</span>
             </span>
             <template #dropdown>
               <el-dropdown-menu>
@@ -98,7 +99,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { House, User, Document, Tools, Setting, Fold, Expand, Loading, Picture, VideoPlay } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -110,6 +111,21 @@ const appStore = useAppStore()
 const userStore = useUserStore()
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
+
+const displayName = computed(() => {
+  return userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录'
+})
+
+const displayAvatar = computed(() => {
+  const name = userStore.userInfo?.nickname || userStore.userInfo?.username || ''
+  return name.charAt(0).toUpperCase()
+})
+
+watch(() => userStore.isLoggingOut, (loggingOut) => {
+  if (loggingOut) {
+    userStore.resetLogoutState()
+  }
+})
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
@@ -226,6 +242,7 @@ const handleLogout = () => {
   align-items: center;
   gap: 12px;
   cursor: pointer;
+  outline: none;
 }
 
 .main-content {

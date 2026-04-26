@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { useAppStore } from '../stores'
+import { useAppStore, useUserStore } from '../stores'
 
 /**
  * 从 URL 中解析查询参数，兼容 Hash 模式
@@ -46,6 +46,7 @@ export function createSSOGuard(config = {}) {
 
   return async (to, from) => {
     const appStore = useAppStore()
+    const userStore = useUserStore()
     const token = localStorage.getItem(tokenKey)
 
     // 1. 已登录 → 关闭 loading 并放行
@@ -78,7 +79,12 @@ export function createSSOGuard(config = {}) {
 
         if (data.code === 200 && data.data) {
           localStorage.setItem(tokenKey, data.data.token)
-          // 登录成功，关闭 loading 并留在当前页
+          userStore.setUserInfo({
+            userId: data.data.userId,
+            username: data.data.username,
+            nickname: data.data.nickname,
+            avatarUrl: data.data.avatarUrl
+          })
           appStore.setAppLoading(false)
           return {
             path: to.path,

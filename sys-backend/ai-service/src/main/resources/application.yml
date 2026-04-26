@@ -42,6 +42,13 @@ spring:
     database: 10
     timeout: 3000ms
 
+  # RAG专用 Redis 配置（database 2）
+  rag-redis:
+    host: localhost
+    port: 6379
+    password:
+    database: 2
+    timeout: 3000ms
   # ======================
   # 关键：关闭 Spring AI 自带的自动配置
   # ======================
@@ -77,6 +84,10 @@ spring:
     #  阿里云百炼（DashScope）配置
     dashscope:
       api-key: ${DASHSCOPE_API_KEY:sk-58f109fa45464ae0b8d67d09925e3492} # 优先读环境变量，无则用默认值
+      embedding:
+        options:
+          model: text-embedding-v3
+
     # ==== MCP 客户端 最终整合配置 ====
     mcp:
       client:
@@ -95,6 +106,22 @@ spring:
         stdio:
           servers-configuration: classpath:/mcp-servers-config5.json
 
+
+rag:
+  embedding:
+    provider: dashscope  # openai 或 dashscope
+    openai:
+      api-key: xxx
+      base-url: https://ark.cn-beijing.volces.com/api/coding/v3
+      model: text-embedding-v3
+      dimensions: 1024
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY:sk-58f109fa45464ae0b8d67d09925e3492} # 优先读环境变量，无则用默认值
+      model: text-embedding-v3
+      dimensions: 1024
+  init:
+    enabled: true
+    file: classpath:ops.txt
   # ====SpringAIAlibaba Config====
   #  火山方舟配置 API Key:d45fba23-776a-48e5-9a7d-3aed4a9f0d04 model:Doubao-Seed-2.0-pro和kimi-k2.5  BaseURL：https://ark.cn-beijing.volces.com/api/coding/v3（兼容OpenAI 协议） 或 https://ark.cn-beijing.volces.com/api/coding（兼容 Anthropic 接口协议），更多指南详见快速配置
 
