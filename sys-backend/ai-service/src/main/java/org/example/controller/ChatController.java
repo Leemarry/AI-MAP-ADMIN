@@ -2,14 +2,14 @@ package org.example.controller;
 
 import org.example.model.chat.ChatRequest;
 import org.example.service.ChatService;
+import org.example.service.RagService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
+
+import java.util.Map;
 
 /**
  * 聊天控制器
@@ -20,10 +20,12 @@ import reactor.core.publisher.Flux;
 public class ChatController {
 
     private final ChatService chatService;
+    private final RagService ragService;
 
     @Autowired
-    public ChatController(ChatService chatService) {
+    public ChatController(ChatService chatService, RagService ragService) {
         this.chatService = chatService;
+        this.ragService = ragService;
     }
 
     /**
@@ -39,6 +41,35 @@ public class ChatController {
         return chatService.streamChatChunked(request);
     }
 
+    /**
+     * RAG 问答接口（GET 请求，适合测试）
+     *
+     * @param question 用户问题 http://localhost:7799/ai/chat/rag?question=A0001是什么错误码
+     * @return 问答结果
+     */
+    @GetMapping(value = "/rag")
+    public Map<String, Object> ragAsk(@RequestParam String question) {
+        String answer = ragService.askQuestion(question);
+        return Map.of(
+                "question", question,
+                "answer", answer
+        );
+    }
+
+    /**
+     * RAG 流式问答接口（SSE 输出）
+     *
+     * @param question 用户问题 http://localhost:7799/ai/chat/rag/stream?question=A0001是什么错误码
+     * @return SSE 流
+     */
+    @GetMapping(value = "/rag/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public Flux<ServerSentEvent<String>> ragStreamAsk(@RequestParam String question) {
+        return ragService.streamAskQuestion(question)
+                .map(text -> ServerSentEvent.<String>builder()
+                        .event("message")
+                        .data(text)
+                        .build());
+    }
 
     // v1/upload 接口 用于文件上传  支持多个文件上传
 }

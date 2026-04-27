@@ -66,7 +66,7 @@ public class RedisConfig
     @Value("${rag.embedding.openai.dimensions:1024}")
     private int embeddingDimensions;
 
-    @Value("${rag.redis.schema-database:0}")
+    @Value("${rag.redis.schema-database:2}")
     private int ragSchemaDatabase;
 
     /**
@@ -184,7 +184,7 @@ public class RedisConfig
      * FT.CREATE 创建的索引是全局的，但只能关联 database 0 的 key
      * 因此向量数据实际上存储在 database 0，而非 database 2
      */
-    @Bean("ragVectorStore")
+    @Bean("myRagVectorStore")
     public VectorStore ragVectorStore(@Qualifier("ragSchemaJedisPooled") JedisPooled ragSchemaJedisPooled,
                                       @Qualifier("ragEmbeddingModel") EmbeddingModel ragEmbeddingModel)
     {
@@ -192,6 +192,13 @@ public class RedisConfig
                 .indexName("rag-vector-index")
                 .prefix("rag:vector:")
                 .initializeSchema(true)
+
+                // 关键：声明 source 为 TAG 类型，支持精确过滤
+                .metadataFields(
+                        RedisVectorStore.MetadataField.text("source") // 或 .tag("source")，推荐 tag 用于精确匹配
+                )
+                // 👇 改成 tag，过滤最稳定
+//                .metadataFields(RedisVectorStore.MetadataField.tag("source"))
                 .build();
         log.info("RAG VectorStore 创建成功，使用 Redis database {}（索引和数据均在 database 0）", ragSchemaDatabase);
         return vectorStore;

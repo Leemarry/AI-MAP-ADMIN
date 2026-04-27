@@ -9,6 +9,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -22,7 +23,7 @@ import java.util.stream.Collectors;
 public class RagService
 {
     @Autowired
-    @Qualifier("ragVectorStore")
+    @Qualifier("myRagVectorStore")
     private VectorStore vectorStore;
 
     @Autowired
@@ -109,5 +110,80 @@ public class RagService
                         .topK(topK)
                         .build()
         );
+    }
+
+    /**
+     * 基于 RAG 的简单问答（非流式，适合 GET 请求测试）
+     *
+     * @param question 用户问题
+     * @return AI 生成的答案
+     */
+    public String askQuestion(String question)
+    {
+        // Step 1: 从向量库检索相关文档
+        List<Document> relevantDocs = vectorStore.similaritySearch(
+                SearchRequest.builder()
+                        .query(question)
+                        .topK(5)
+                        .build()
+        );
+        log.info("检索到 {} 个相关文档", relevantDocs.size());
+
+        if (relevantDocs.isEmpty()) {
+            return "抱歉，知识库中没有找到相关信息。";
+        }
+
+        // Step 2: 合并文档内容作为上下文
+        String context = relevantDocs.stream()
+                .map(Document::getText)
+                .collect(Collectors.joining("\n\n"));
+
+        // Step 3: 使用 ChatClient 生成答案
+        ChatClient chatClient = ChatClient.builder(chatModel).build();
+        String answer = chatClient.prompt()
+                .system("你是一个专业的助手。请基于以下上下文回答用户的问题。如果上下文中没有相关信息，请如实告知用户。")
+                .user("上下文：\n" + context + "\n\n问题：" + question)
+                .call()
+                .content();
+
+        log.info("RAG 问答完成，问题: {}, 答案长度: {}", question, answer.length());
+        return answer;
+    }
+
+    /**
+     * 基于 RAG 的流式问答（适合 SSE 推送）
+     *
+     * @param question 用户问题
+     * @return 流式输出内容
+     */
+    public Flux<String> streamAskQuestion(String question)
+    {
+        // Step 1: 从向量库检索相关文档
+        List<Document> relevantDocs = vectorStore.similaritySearch(
+                SearchRequest.builder()
+                        .query(question)
+                        .topK(5)
+                        .build()
+        );
+        log.info("检索到 {} 个相关文档", relevantDocs.size());
+
+        if (relevantDocs.isEmpty()) {
+            return Flux.just("抱歉，知识库中没有找到相关信息。");
+        }
+
+        // Step 2: 合并文档内容作为上下文
+        String context = relevantDocs.stream()
+                .map(Document::getText)
+                .collect(Collectors.joining("\n\n"));
+
+        // Step 3: 使用 ChatClient 流式生成答案
+        ChatClient chatClient = ChatClient.builder(chatModel).build();
+        return chatClient.prompt()
+                .system("你是一个专业的助手。请基于以下上下文回答用户的问题。如果上下文中没有相关信息，请如实告知用户。")
+                .user("上下文：\n" + context + "\n\n问题：" + question)
+                .stream()
+                .content()
+                .doOnComplete(() -> log.info("RAG 流式问答完成，问题: {}", question))
+                .doOnError(e -> log.error("RAG 流式问答失败: {}", e.getMessage()));
     }
 }

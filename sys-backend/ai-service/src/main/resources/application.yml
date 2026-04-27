@@ -121,7 +121,7 @@ rag:
       dimensions: 1024
   init:
     enabled: true
-    file: classpath:ops.txt
+    file: classpath:ops.md
   # ====SpringAIAlibaba Config====
   #  火山方舟配置 API Key:d45fba23-776a-48e5-9a7d-3aed4a9f0d04 model:Doubao-Seed-2.0-pro和kimi-k2.5  BaseURL：https://ark.cn-beijing.volces.com/api/coding/v3（兼容OpenAI 协议） 或 https://ark.cn-beijing.volces.com/api/coding（兼容 Anthropic 接口协议），更多指南详见快速配置
 
