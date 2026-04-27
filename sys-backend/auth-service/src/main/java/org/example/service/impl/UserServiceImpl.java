@@ -159,6 +159,12 @@ public class UserServiceImpl implements UserService {
         if (userMapper.selectCount(wrapper) > 0) {
             throw new RuntimeException("用户名已存在");
         }
+
+        wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getEmail, request.getEmail());
+        if (request.getEmail() != null && !request.getEmail().isEmpty() && userMapper.selectCount(wrapper) > 0) {
+            throw new RuntimeException("该邮箱已被注册，请更换邮箱！");
+        }
         
         User user = new User();
         user.setUsername(request.getUsername());
@@ -185,12 +191,18 @@ public class UserServiceImpl implements UserService {
         if (user == null) {
             throw new RuntimeException("用户不存在");
         }
-        
+
+        if (request.getEmail() != null && !request.getEmail().equals(user.getEmail())) {
+            LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(User::getEmail, request.getEmail());
+            if (userMapper.selectCount(wrapper) > 0) {
+                throw new RuntimeException("该邮箱已被注册，请更换邮箱！");
+            }
+            user.setEmail(request.getEmail());
+        }
+
         if (request.getNickname() != null) {
             user.setNickname(request.getNickname());
-        }
-        if (request.getEmail() != null) {
-            user.setEmail(request.getEmail());
         }
         if (request.getPhone() != null) {
             user.setPhone(request.getPhone());
@@ -207,7 +219,7 @@ public class UserServiceImpl implements UserService {
         if (request.getAvatar() != null) {
             user.setAvatar(request.getAvatar());
         }
-        
+
         userMapper.updateById(user);
     }
 

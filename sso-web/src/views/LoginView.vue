@@ -1,10 +1,24 @@
 <template>
   <div class="login-container">
+    <div class="login-bg-decoration">
+      <div class="bg-circle bg-circle-1"></div>
+      <div class="bg-circle bg-circle-2"></div>
+      <div class="bg-circle bg-circle-3"></div>
+    </div>
+
     <div class="login-wrapper">
       <div class="login-card" v-if="!checking">
         <div class="login-header">
+          <div class="brand-logo">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="logo-icon">
+              <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="#0071e3"/>
+              <path d="M2 17L12 22L22 17" stroke="#0071e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M2 12L12 17L22 12" stroke="#0071e3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span class="logo-text">统一身份认证</span>
+          </div>
           <h1 class="login-title">单点登录</h1>
-          <p class="login-subtitle">统一身份认证系统</p>
+          <p class="login-subtitle">安全、便捷的企业身份管理服务</p>
         </div>
 
         <el-form ref="loginFormRef" :model="loginForm" :rules="loginRules" class="login-form"
@@ -230,30 +244,58 @@ onMounted(async () => {
   overflow: hidden;
 }
 
-.login-container::before {
-  content: '';
+.login-bg-decoration {
   position: absolute;
-  top: -50%;
-  left: -50%;
-  width: 200%;
-  height: 200%;
-  background: radial-gradient(circle, rgba(0, 113, 227, 0.05) 0%, transparent 50%);
+  inset: 0;
   pointer-events: none;
+  overflow: hidden;
+}
+
+.bg-circle {
+  position: absolute;
+  border-radius: 50%;
+  opacity: 0.5;
+}
+
+.bg-circle-1 {
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, rgba(0, 113, 227, 0.08) 0%, transparent 70%);
+  top: -200px;
+  left: -100px;
+}
+
+.bg-circle-2 {
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, rgba(52, 199, 89, 0.06) 0%, transparent 70%);
+  bottom: -150px;
+  right: -100px;
+}
+
+.bg-circle-3 {
+  width: 400px;
+  height: 400px;
+  background: radial-gradient(circle, rgba(255, 149, 0, 0.05) 0%, transparent 70%);
+  top: 50%;
+  right: 20%;
+  transform: translateY(-50%);
 }
 
 .login-wrapper {
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   padding: 0 24px;
 }
 
 .login-card {
   background: #ffffff;
-  border-radius: 18px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-  padding: 48px 40px;
+  border-radius: 24px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.08);
+  padding: 52px 44px;
+  border: 1px solid rgba(0, 0, 0, 0.04);
 }
 
 .login-header {
@@ -261,18 +303,41 @@ onMounted(async () => {
   margin-bottom: 40px;
 }
 
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 28px;
+  padding: 10px 20px;
+  background: rgba(0, 113, 227, 0.06);
+  border-radius: 100px;
+}
+
+.logo-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.logo-text {
+  font-size: 14px;
+  font-weight: 500;
+  color: #0071e3;
+  letter-spacing: 1px;
+}
+
 .login-title {
-  font-size: 32px;
-  font-weight: 600;
+  font-size: 34px;
+  font-weight: 700;
   color: #1d1d1f;
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   letter-spacing: -0.5px;
 }
 
 .login-subtitle {
-  font-size: 16px;
+  font-size: 15px;
   color: #86868b;
   font-weight: 400;
+  margin: 0;
 }
 
 .login-form {
@@ -281,6 +346,29 @@ onMounted(async () => {
 
 .login-form :deep(.el-form-item) {
   margin-bottom: 24px;
+}
+
+.login-form :deep(.el-input__wrapper) {
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px #d2d2d7;
+  transition: all 0.2s;
+}
+
+.login-form :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #0071e3;
+}
+
+.login-form :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 2px #0071e3;
+}
+
+.login-form :deep(.el-checkbox__input.is-checked .el-checkbox__inner) {
+  background-color: #0071e3;
+  border-color: #0071e3;
+}
+
+.login-form :deep(.el-checkbox__input.is-checked + .el-checkbox__label) {
+  color: #1d1d1f;
 }
 
 .form-options {
@@ -294,6 +382,7 @@ onMounted(async () => {
   color: #0071e3;
   text-decoration: none;
   font-size: 14px;
+  font-weight: 500;
   transition: opacity 0.2s;
 }
 
@@ -303,19 +392,20 @@ onMounted(async () => {
 
 .login-button {
   width: 100%;
-  height: 48px;
+  height: 52px;
   font-size: 16px;
-  font-weight: 500;
-  border-radius: 980px;
+  font-weight: 600;
+  border-radius: 12px;
   background: linear-gradient(180deg, #0077ed 0%, #0071e3 100%);
   border: none;
-  box-shadow: 0 4px 12px rgba(0, 113, 227, 0.2);
+  box-shadow: 0 4px 14px rgba(0, 113, 227, 0.25);
   transition: all 0.3s;
 }
 
 .login-button:hover {
   transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(0, 113, 227, 0.3);
+  box-shadow: 0 6px 20px rgba(0, 113, 227, 0.35);
+  background: linear-gradient(180deg, #0077ed 0%, #005bb5 100%);
 }
 
 .login-button:active {
@@ -323,19 +413,23 @@ onMounted(async () => {
 }
 
 .login-footer {
-  margin-top: 32px;
+  margin-top: 36px;
   text-align: center;
+  padding-top: 28px;
+  border-top: 1px solid #f5f5f7;
 }
 
 .footer-text {
   font-size: 13px;
   color: #86868b;
   line-height: 1.6;
+  margin: 0;
 }
 
 .footer-link {
   color: #0071e3;
   text-decoration: none;
+  font-weight: 500;
   transition: opacity 0.2s;
 }
 
@@ -345,11 +439,25 @@ onMounted(async () => {
 
 @media (max-width: 480px) {
   .login-card {
-    padding: 32px 24px;
+    padding: 36px 28px;
+    border-radius: 20px;
   }
 
   .login-title {
     font-size: 28px;
+  }
+
+  .brand-logo {
+    padding: 8px 16px;
+    margin-bottom: 24px;
+  }
+
+  .logo-text {
+    font-size: 13px;
+  }
+
+  .login-header {
+    margin-bottom: 32px;
   }
 }
 
@@ -357,7 +465,7 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 400px;
+  min-height: 420px;
 }
 
 .checking-content {

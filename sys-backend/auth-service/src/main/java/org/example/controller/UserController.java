@@ -73,8 +73,9 @@ public class UserController {
             data.put("nickname", user.getNickname());
             return Result.success(data);
         } catch (Exception e) {
-            LogUtils.error(UserController.class, "创建用户失败: " + e.getMessage());
-            return Result.error("创建失败: " + e.getMessage());
+            String errorMsg = getActualErrorMessage(e);
+            LogUtils.error(UserController.class, "创建用户失败: " + errorMsg);
+            return Result.error(errorMsg);
         }
     }
 
@@ -84,8 +85,9 @@ public class UserController {
             userService.updateUser(userId, request);
             return Result.success();
         } catch (Exception e) {
-            LogUtils.error(UserController.class, "更新用户失败: " + e.getMessage());
-            return Result.error("更新失败: " + e.getMessage());
+            String errorMsg = getActualErrorMessage(e);
+            LogUtils.error(UserController.class, "更新用户失败: " + errorMsg);
+            return Result.error(errorMsg);
         }
     }
 
@@ -95,9 +97,24 @@ public class UserController {
             userService.deleteUser(userId);
             return Result.success();
         } catch (Exception e) {
-            LogUtils.error(UserController.class, "删除用户失败: " + e.getMessage());
-            return Result.error("删除失败: " + e.getMessage());
+            String errorMsg = getActualErrorMessage(e);
+            LogUtils.error(UserController.class, "删除用户失败: " + errorMsg);
+            return Result.error(errorMsg);
         }
+    }
+
+    private String getActualErrorMessage(Exception e) {
+        Throwable cause = e.getCause();
+        while (cause != null) {
+            if (cause instanceof RuntimeException) {
+                String msg = cause.getMessage();
+                if (msg != null && !msg.contains("invocation error")) {
+                    return msg;
+                }
+            }
+            cause = cause.getCause();
+        }
+        return e.getMessage();
     }
 
     @PostMapping("/batch")

@@ -1,34 +1,15 @@
 <template>
-  <el-dialog
-    v-model="dialogVisible"
-    :title="isEdit ? '编辑用户' : '新增用户'"
-    width="600px"
-    :close-on-click-modal="false"
-    @close="handleClose"
-  >
-    <el-form
-      ref="formRef"
-      :model="formData"
-      :rules="formRules"
-      label-width="100px"
-    >
+  <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑用户' : '新增用户'" width="600px" :close-on-click-modal="false"
+    @close="handleClose">
+    <el-form ref="formRef" :model="formData" :rules="formRules" label-width="100px">
       <el-form-item label="头像" prop="avatar">
         <AvatarUpload v-model="formData.avatar" :avatar-url="formData.avatarUrl" />
       </el-form-item>
       <el-form-item label="用户名" prop="username">
-        <el-input
-          v-model="formData.username"
-          placeholder="请输入用户名"
-          :disabled="isEdit"
-        />
+        <el-input v-model="formData.username" placeholder="请输入用户名" :disabled="isEdit" />
       </el-form-item>
       <el-form-item label="密码" prop="password" v-if="!isEdit">
-        <el-input
-          v-model="formData.password"
-          type="password"
-          placeholder="请输入密码"
-          show-password
-        />
+        <el-input v-model="formData.password" type="password" placeholder="请输入密码" show-password />
       </el-form-item>
       <el-form-item label="昵称" prop="nickname">
         <el-input v-model="formData.nickname" placeholder="请输入昵称" />
@@ -162,16 +143,27 @@ const handleSubmit = async () => {
         const submitData = { ...formData }
         delete submitData.avatarUrl
         if (isEdit.value) {
-          await userApi.update(props.userId, submitData)
-          ElMessage.success('更新成功')
+          const res = await userApi.update(props.userId, submitData)
+          if (res.code === 200 || res.success) {
+            ElMessage.success('更新成功')
+            emit('success')
+            handleClose()
+          } else {
+            ElMessage.error(res.message || '更新失败')
+          }
         } else {
-          await userApi.create(submitData)
-          ElMessage.success('创建成功')
+          const res = await userApi.create(submitData)
+          if (res.code === 200 || res.success) {
+            ElMessage.success('创建成功')
+            emit('success')
+            handleClose()
+          } else {
+            ElMessage.error(res.message || '创建失败')
+          }
         }
-        emit('success')
-        handleClose()
       } catch (e) {
-        ElMessage.error(e.response?.data?.message || '操作失败')
+        console.error('操作失败:', e)
+        ElMessage.error(e.response?.data?.message || e.message || '操作失败')
       } finally {
         loading.value = false
       }
