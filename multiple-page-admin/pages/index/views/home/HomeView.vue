@@ -26,17 +26,23 @@
     <section class="features">
       <div class="features-container">
         <div class="feature-card">
-          <div class="feature-icon">🚀</div>
+          <div class="feature-icon">
+            <i class="fa-solid fa-rocket"></i>
+          </div>
           <h3>快速开发</h3>
           <p>基于 Vite 构建，享受极速的开发体验</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🎯</div>
+          <div class="feature-icon">
+            <i class="fa-solid fa-bullseye"></i>
+          </div>
           <h3>模块化设计</h3>
           <p>独立的页面模块，便于维护和扩展</p>
         </div>
         <div class="feature-card">
-          <div class="feature-icon">🔧</div>
+          <div class="feature-icon">
+            <i class="fa-solid fa-screwdriver-wrench"></i>
+          </div>
           <h3>完整工具链</h3>
           <p>Vue Router + Pinia + Element Plus 完美集成</p>
         </div>

@@ -1,12 +1,19 @@
 <template>
   <div class="video-manage-view">
-    <el-card class="filter-card">
+    <BreadcrumbNav />
+
+    <div class="page-header">
+      <h1 class="page-title"><i class="fa-solid fa-video"></i>视频管理</h1>
+      <p class="page-desc">管理系统视频文件，支持批量操作、预览和下载。</p>
+    </div>
+
+    <div class="page-card filter-card">
       <div class="filter-area">
         <el-input
           v-model="filterValues.fileName"
           placeholder="请输入文件名"
           clearable
-          style="width: 200px"
+          class="filter-input"
         />
         <el-date-picker
           v-model="dateRange"
@@ -15,47 +22,47 @@
           start-placeholder="开始日期"
           end-placeholder="结束日期"
           value-format="YYYY-MM-DD"
-          style="width: 280px"
+          class="filter-date"
         />
-        <el-button type="primary" @click="handleSearch">
-          <el-icon><Search /></el-icon>
+        <el-button type="primary" @click="handleSearch" class="filter-btn">
+          <i class="fa-solid fa-magnifying-glass"></i>
           搜索
         </el-button>
-        <el-button @click="handleReset">
-          <el-icon><Refresh /></el-icon>
+        <el-button @click="handleReset" class="filter-btn">
+          <i class="fa-solid fa-rotate-left"></i>
           重置
         </el-button>
       </div>
-    </el-card>
+    </div>
 
-    <el-card class="table-card">
-      <template #header>
-        <div class="toolbar">
-          <el-checkbox
-            v-model="selectAll"
-            :indeterminate="isIndeterminate"
-            @change="handleSelectAll"
+    <div class="page-card table-card">
+      <div class="toolbar">
+        <el-checkbox
+          v-model="selectAll"
+          :indeterminate="isIndeterminate"
+          @change="handleSelectAll"
+        >
+          全选
+        </el-checkbox>
+        <div class="toolbar-right">
+          <el-button
+            type="danger"
+            :disabled="!hasSelection"
+            @click="handleBatchDelete"
           >
-            全选
-          </el-checkbox>
-          <div class="toolbar-right">
-            <el-button
-              type="danger"
-              :disabled="!hasSelection"
-              @click="handleBatchDelete"
-            >
-              批量删除
-            </el-button>
-            <el-button
-              type="primary"
-              :disabled="!hasSelection"
-              @click="handleBatchDownload"
-            >
-              批量下载
-            </el-button>
-          </div>
+            <i class="fa-solid fa-trash-can"></i>
+            批量删除
+          </el-button>
+          <el-button
+            type="primary"
+            :disabled="!hasSelection"
+            @click="handleBatchDownload"
+          >
+            <i class="fa-solid fa-download"></i>
+            批量下载
+          </el-button>
         </div>
-      </template>
+      </div>
 
       <div class="video-grid" v-loading="loading">
         <div
@@ -87,10 +94,10 @@
                 class="cover-image"
               />
               <div v-else class="cover-placeholder">
-                <el-icon :size="40"><VideoPlay /></el-icon>
+                <i class="fa-solid fa-circle-play"></i>
               </div>
               <div class="play-overlay">
-                <el-icon :size="30"><VideoPlay /></el-icon>
+                <i class="fa-solid fa-circle-play"></i>
               </div>
             </div>
           </div>
@@ -105,10 +112,10 @@
 
           <div class="card-actions" v-if="selectedIds.includes(video.id)">
             <el-button size="small" type="primary" @click="handleDownload(video)">
-              <el-icon><Download /></el-icon>
+              <i class="fa-solid fa-download"></i>
             </el-button>
             <el-button size="small" type="danger" @click="handleDelete(video)">
-              <el-icon><Delete /></el-icon>
+              <i class="fa-solid fa-trash-can"></i>
             </el-button>
           </div>
         </div>
@@ -127,7 +134,7 @@
           @current-change="handleCurrentChange"
         />
       </div>
-    </el-card>
+    </div>
   </div>
 </template>
 
@@ -135,6 +142,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, VideoPlay, Download, Delete } from '@element-plus/icons-vue'
+import BreadcrumbNav from '@admin/components/BreadcrumbNav.vue'
 import { mediaApi } from '@admin/api/media'
 
 const currentPage = ref(1)
@@ -302,9 +310,53 @@ onMounted(() => {
 })
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .video-manage-view {
-  padding: 16px;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 8px 0;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  i {
+    color: var(--color-primary);
+    font-size: 20px;
+  }
+}
+
+.page-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.page-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
 }
 
 .filter-card {
@@ -318,10 +370,27 @@ onMounted(() => {
   flex-wrap: wrap;
 }
 
+.filter-input {
+  width: 200px;
+}
+
+.filter-date {
+  width: 280px;
+}
+
+.filter-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-card);
 }
 
 .toolbar-right {
@@ -329,8 +398,10 @@ onMounted(() => {
   gap: 8px;
 }
 
-.table-card {
-  min-height: 500px;
+.el-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .video-grid {
@@ -341,19 +412,20 @@ onMounted(() => {
 
 .video-card {
   position: relative;
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-md;
   overflow: hidden;
-  transition: all 0.3s;
-}
+  transition: all 0.3s ease;
 
-.video-card:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-}
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
 
-.video-card.selected {
-  border-color: #409eff;
+  &.selected {
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.2);
+  }
 }
 
 .card-checkbox {
@@ -362,14 +434,14 @@ onMounted(() => {
   right: 8px;
   z-index: 10;
   background: rgba(255, 255, 255, 0.9);
-  border-radius: 4px;
+  border-radius: $radius-sm;
   padding: 2px;
 }
 
 .card-media {
   position: relative;
   aspect-ratio: 16/9;
-  background: #000;
+  background: var(--bg-input);
   cursor: pointer;
 }
 
@@ -390,8 +462,9 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #f5f7fa;
-  color: #909399;
+  background: var(--bg-hover);
+  color: var(--text-muted);
+  font-size: 40px;
 }
 
 .play-overlay {
@@ -405,7 +478,9 @@ onMounted(() => {
   justify-content: center;
   background: rgba(0, 0, 0, 0.3);
   opacity: 0;
-  transition: opacity 0.3s;
+  transition: opacity 0.3s ease;
+  color: #ffffff;
+  font-size: 30px;
 }
 
 .cover-wrapper:hover .play-overlay {
@@ -424,7 +499,7 @@ onMounted(() => {
 
 .file-name {
   font-size: 14px;
-  color: #303133;
+  color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -435,7 +510,7 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
-  color: #909399;
+  color: var(--text-muted);
 }
 
 .card-actions {
@@ -449,5 +524,7 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-card);
 }
 </style>

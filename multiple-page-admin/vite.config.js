@@ -59,6 +59,14 @@ export default defineConfig({
       '@about': fileURLToPath(new URL('./pages/about', import.meta.url)),
       '@mapbox': fileURLToPath(new URL('./pages/mapbox', import.meta.url)),
       '@': fileURLToPath(new URL('./', import.meta.url)),
+    },
+    extensions: ['.js', '.vue', '.json']
+  },
+  css: {
+    preprocessorOptions: {
+      scss: {
+        additionalData: `@use "@/styles/design-tokens.scss" as *;`
+      }
     }
   },
   build: {

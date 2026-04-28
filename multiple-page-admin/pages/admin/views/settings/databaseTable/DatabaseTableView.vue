@@ -1,21 +1,31 @@
 <template>
   <div class="database-table-view">
+    <BreadcrumbNav />
+
+    <div class="page-header">
+      <h1 class="page-title"><i class="fa-solid fa-database"></i>数据库表配置</h1>
+      <p class="page-desc">管理数据库表结构，支持智能生成表结构和 SQL 语句。</p>
+    </div>
+
     <ListFilter
       v-model="filterValues"
       :filter-config="filterConfig"
       @search="handleSearch"
       @reset="handleReset"
     />
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">数据库表配置</span>
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            新增
-          </el-button>
+
+    <div class="page-card">
+      <div class="card-toolbar">
+        <div class="toolbar-info">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>共 {{ total }} 条记录</span>
         </div>
-      </template>
+        <el-button type="primary" @click="handleAdd" class="action-btn">
+          <i class="fa-solid fa-plus"></i>
+          新增
+        </el-button>
+      </div>
+
       <el-table :data="tableData" style="width: 100%" v-loading="loading">
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="ipPort" label="IP:端口" width="150" />
@@ -38,8 +48,14 @@
         <el-table-column prop="remark" label="备注" width="120" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="handleDetail(row)">详情</el-button>
-            <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+            <el-button size="small" text @click="handleDetail(row)">
+              <i class="fa-solid fa-eye"></i>
+              详情
+            </el-button>
+            <el-button size="small" text type="danger" @click="handleDelete(row)">
+              <i class="fa-solid fa-trash-can"></i>
+              删除
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -54,7 +70,7 @@
           @current-change="handleCurrentChange"
         />
       </div>
-    </el-card>
+    </div>
 
     <el-dialog
       v-model="addDialogVisible"
@@ -130,7 +146,7 @@
                 :loading="previewLoading"
                 @click="handlePreview"
               >
-                <el-icon><Promotion /></el-icon>
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
                 生成
               </el-button>
             </div>
@@ -175,7 +191,7 @@
                 <div class="sql-block">
                   <pre>{{ previewData.createSql }}</pre>
                   <el-button size="small" @click="handleCopy(previewData.createSql)">
-                    <el-icon><DocumentCopy /></el-icon>
+                    <i class="fa-regular fa-copy"></i>
                     复制
                   </el-button>
                 </div>
@@ -226,7 +242,7 @@
           <div class="sql-block">
             <pre>{{ currentDetail.createSql || '' }}</pre>
             <el-button size="small" @click="handleCopy(currentDetail.createSql)">
-              <el-icon><DocumentCopy /></el-icon>
+              <i class="fa-regular fa-copy"></i>
               复制
             </el-button>
           </div>
@@ -241,6 +257,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Search, Refresh, Plus, Promotion, DocumentCopy } from '@element-plus/icons-vue'
 import ListFilter from '@admin/components/ListFilter.vue'
+import BreadcrumbNav from '@admin/components/BreadcrumbNav.vue'
 import { databaseTableApi } from '@admin/api/databaseTable'
 
 const loading = ref(false)
@@ -523,23 +540,88 @@ onMounted(async () => {
 })
 </script>
 
-<style scoped>
-.card-header {
+<style scoped lang="scss">
+.database-table-view {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 8px 0;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  i {
+    color: var(--color-primary);
+    font-size: 20px;
+  }
+}
+
+.page-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.page-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
+}
+
+.card-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-card);
 }
 
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1d1d1f;
+.toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+
+  i {
+    color: var(--color-primary);
+  }
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-card);
 }
 
 .textarea-wrapper {
@@ -561,13 +643,13 @@ onMounted(async () => {
 .preview-btn {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .preview-section {
-  background: #f5f7fa;
+  background: var(--bg-hover);
   padding: 16px;
-  border-radius: 4px;
+  border-radius: $radius-md;
 }
 
 .preview-section :deep(.el-form-item) {
@@ -577,7 +659,7 @@ onMounted(async () => {
 .sql-block {
   position: relative;
   background: #1e1e1e;
-  border-radius: 4px;
+  border-radius: $radius-md;
   padding: 16px;
   padding-top: 48px;
   min-height: 80px;
@@ -604,7 +686,7 @@ onMounted(async () => {
   color: #ffffff;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .sql-block .el-button:hover {
@@ -616,10 +698,16 @@ onMounted(async () => {
 .detail-content {
   padding: 8px 0;
   line-height: 1.8;
-  color: #606266;
+  color: var(--text-primary);
 }
 
 .ai-suggestions {
   margin-bottom: 16px;
+}
+
+.el-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 </style>

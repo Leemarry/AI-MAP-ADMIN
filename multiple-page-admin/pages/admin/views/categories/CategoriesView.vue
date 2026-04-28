@@ -1,29 +1,49 @@
 <template>
   <div class="categories-view">
+    <BreadcrumbNav />
+
+    <div class="page-header">
+      <h1 class="page-title"><i class="fa-solid fa-folder-tree"></i>分类管理</h1>
+      <p class="page-desc">管理系统文章分类，支持添加、编辑和删除分类。</p>
+    </div>
+
     <ListFilter
       v-model="filterValues"
       :filter-config="filterConfig"
       @search="handleSearch"
       @reset="handleReset"
     />
-    <el-card>
-      <template #header>
-        <div class="card-header">
-          <span class="card-title">分类管理</span>
-          <el-button type="primary">添加分类</el-button>
+
+    <div class="page-card">
+      <div class="card-toolbar">
+        <div class="toolbar-info">
+          <i class="fa-solid fa-layer-group"></i>
+          <span>共 {{ filteredCategories.length }} 个分类</span>
         </div>
-      </template>
+        <el-button type="primary" class="action-btn">
+          <i class="fa-solid fa-plus"></i>
+          添加分类
+        </el-button>
+      </div>
+
       <el-table :data="paginatedCategories" style="width: 100%">
         <el-table-column prop="id" label="ID" width="80" />
         <el-table-column prop="name" label="分类名称" />
         <el-table-column prop="count" label="文章数" width="100" />
         <el-table-column label="操作" width="200">
           <template #default="{ row }">
-            <el-button size="small">编辑</el-button>
-            <el-button size="small" type="danger">删除</el-button>
+            <el-button size="small" text>
+              <i class="fa-solid fa-pen"></i>
+              编辑
+            </el-button>
+            <el-button size="small" text type="danger">
+              <i class="fa-solid fa-trash-can"></i>
+              删除
+            </el-button>
           </template>
         </el-table-column>
       </el-table>
+
       <div class="pagination-wrapper">
         <el-pagination
           v-model:current-page="currentPage"
@@ -35,13 +55,14 @@
           @current-change="handleCurrentChange"
         />
       </div>
-    </el-card>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed } from 'vue'
 import ListFilter from '@admin/components/ListFilter.vue'
+import BreadcrumbNav from '@admin/components/BreadcrumbNav.vue'
 
 const categories = ref([
   { id: 1, name: '技术', count: 45 },
@@ -107,22 +128,87 @@ const handleCurrentChange = (val) => {
 }
 </script>
 
-<style scoped>
-.card-header {
+<style scoped lang="scss">
+.categories-view {
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.page-header {
+  margin-bottom: 24px;
+}
+
+.page-title {
+  font-size: 24px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin: 0 0 8px 0;
+  letter-spacing: -0.01em;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  i {
+    color: var(--color-primary);
+    font-size: 20px;
+  }
+}
+
+.page-desc {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.page-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  padding: 24px;
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow 0.2s ease;
+
+  &:hover {
+    box-shadow: var(--shadow-md);
+  }
+}
+
+.card-toolbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-bottom: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--border-card);
 }
 
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1d1d1f;
+.toolbar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--text-secondary);
+
+  i {
+    color: var(--color-primary);
+  }
+}
+
+.action-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .pagination-wrapper {
   display: flex;
   justify-content: flex-end;
   margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-card);
 }
 </style>

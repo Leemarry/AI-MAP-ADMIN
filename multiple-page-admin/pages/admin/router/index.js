@@ -10,6 +10,10 @@ import SettingsView from '@admin/views/settings/SettingsView.vue'
 import DatabaseTableView from '@admin/views/settings/databaseTable/DatabaseTableView.vue'
 import VideoManageView from '@admin/views/media/video/VideoManageView.vue'
 import ImageManageView from '@admin/views/media/image/ImageManageView.vue'
+import AgentsView from '@admin/views/agents/AgentsView.vue'
+import ProjectsView from '@admin/views/projects/ProjectsView.vue'
+import TeamView from '@admin/views/team/TeamView.vue'
+import FilesView from '@admin/views/files/FilesView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -17,57 +21,92 @@ const router = createRouter({
     {
       path: '/',
       name: 'dashboard',
-      component: DashboardView
+      component: DashboardView,
+      meta: { title: '仪表盘' }
     },
     {
       path: '/users',
       name: 'users',
-      component: UsersView
+      component: UsersView,
+      meta: { title: '用户管理' }
     },
     {
       path: '/users/add',
       name: 'addUser',
-      component: AddUserView
+      component: AddUserView,
+      meta: { title: '添加用户' }
     },
     {
       path: '/articles',
       name: 'articles',
-      component: ArticlesView
+      component: ArticlesView,
+      meta: { title: '文章管理' }
     },
     {
       path: '/categories',
       name: 'categories',
-      component: CategoriesView
+      component: CategoriesView,
+      meta: { title: '分类管理' }
     },
     {
       path: '/editor',
       name: 'editor',
-      component: EditorView
+      component: EditorView,
+      meta: { title: '代码编辑器' }
     },
     {
       path: '/analysis',
       name: 'analysis',
-      component: AnalysisView
+      component: AnalysisView,
+      meta: { title: '数据分析' }
     },
     {
       path: '/settings',
       name: 'settings',
-      component: SettingsView
+      component: SettingsView,
+      meta: { title: '基本设置' }
     },
     {
       path: '/database-table',
       name: 'databaseTable',
-      component: DatabaseTableView
+      component: DatabaseTableView,
+      meta: { title: '数据库表管理' }
     },
     {
       path: '/media/video',
       name: 'videoManage',
-      component: VideoManageView
+      component: VideoManageView,
+      meta: { title: '视频管理' }
     },
     {
       path: '/media/image',
       name: 'imageManage',
-      component: ImageManageView
+      component: ImageManageView,
+      meta: { title: '图片管理' }
+    },
+    {
+      path: '/agents',
+      name: 'agents',
+      component: AgentsView,
+      meta: { title: '智能体管理' }
+    },
+    {
+      path: '/projects',
+      name: 'projects',
+      component: ProjectsView,
+      meta: { title: '项目管理' }
+    },
+    {
+      path: '/team',
+      name: 'team',
+      component: TeamView,
+      meta: { title: '团队管理' }
+    },
+    {
+      path: '/files',
+      name: 'files',
+      component: FilesView,
+      meta: { title: '文件管理' }
     }
   ]
 })

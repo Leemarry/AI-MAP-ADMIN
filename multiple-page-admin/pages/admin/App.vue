@@ -1,64 +1,85 @@
 <template>
   <div v-if="appStore.appLoading" class="loading-container">
-    <el-icon class="loading-icon" :size="48">
-      <Loading />
-    </el-icon>
+    <i class="fa-solid fa-spinner fa-spin fa-2x" style="color: var(--color-primary)"></i>
     <p class="loading-text">加载中...</p>
   </div>
   <el-container v-else class="admin-app">
     <el-aside :width="isCollapse ? '64px' : '240px'" class="sidebar">
       <div class="logo">
-        <span v-if="!isCollapse">Admin Panel</span>
-        <span v-else>A</span>
+        <i class="fa-solid fa-cube" style="color: var(--color-primary); font-size: 20px"></i>
+        <span v-if="!isCollapse" class="logo-text">AI Platform</span>
       </div>
       <el-menu
         :default-active="activeMenu"
         :collapse="isCollapse"
         :collapse-transition="false"
         router
-        background-color="#001529"
-        text-color="#fff"
-        active-text-color="#1890ff"
+        class="sidebar-menu"
       >
         <el-menu-item index="/">
-          <el-icon><House /></el-icon>
+          <i class="fa-solid fa-gauge-high"></i>
           <template #title>仪表盘</template>
         </el-menu-item>
-        <el-sub-menu index="users">
-          <template #title>
-            <el-icon><User /></el-icon>
-            <span>用户管理</span>
-          </template>
-          <el-menu-item index="/users">用户列表</el-menu-item>
-          <el-menu-item index="/users/add">添加用户</el-menu-item>
-        </el-sub-menu>
+
+        <el-menu-item index="/agents">
+          <i class="fa-solid fa-robot"></i>
+          <template #title>智能体管理</template>
+        </el-menu-item>
+
+        <el-menu-item index="/projects">
+          <i class="fa-solid fa-diagram-project"></i>
+          <template #title>项目管理</template>
+        </el-menu-item>
+
         <el-sub-menu index="content">
           <template #title>
-            <el-icon><Document /></el-icon>
+            <i class="fa-solid fa-file-lines"></i>
             <span>内容管理</span>
           </template>
           <el-menu-item index="/articles">文章管理</el-menu-item>
           <el-menu-item index="/categories">分类管理</el-menu-item>
         </el-sub-menu>
-        <el-sub-menu index="tools">
+
+        <el-sub-menu index="users">
           <template #title>
-            <el-icon><Tools /></el-icon>
-            <span>开发工具</span>
+            <i class="fa-solid fa-users"></i>
+            <span>用户管理</span>
           </template>
-          <el-menu-item index="/editor">代码编辑器</el-menu-item>
-          <el-menu-item index="/analysis">数据分析</el-menu-item>
+          <el-menu-item index="/users">用户列表</el-menu-item>
+          <el-menu-item index="/users/add">添加用户</el-menu-item>
         </el-sub-menu>
+
+        <el-menu-item index="/team">
+          <i class="fa-solid fa-user-group"></i>
+          <template #title>团队管理</template>
+        </el-menu-item>
+
+        <el-menu-item index="/files">
+          <i class="fa-solid fa-folder-open"></i>
+          <template #title>文件管理</template>
+        </el-menu-item>
+
         <el-sub-menu index="media">
           <template #title>
-            <el-icon><Picture /></el-icon>
+            <i class="fa-solid fa-photo-film"></i>
             <span>媒体管理</span>
           </template>
           <el-menu-item index="/media/video">视频管理</el-menu-item>
           <el-menu-item index="/media/image">图片管理</el-menu-item>
         </el-sub-menu>
+
+        <el-sub-menu index="tools">
+          <template #title>
+            <i class="fa-solid fa-screwdriver-wrench"></i>
+            <span>开发工具</span>
+          </template>
+          <el-menu-item index="/editor">代码编辑器</el-menu-item>
+          <el-menu-item index="/analysis">数据分析</el-menu-item>
+        </el-sub-menu>
+
         <el-sub-menu index="settings">
           <template #title>
-            <el-icon><Setting /></el-icon>
+            <i class="fa-solid fa-gear"></i>
             <span>系统设置</span>
           </template>
           <el-menu-item index="/settings">基本设置</el-menu-item>
@@ -67,30 +88,8 @@
       </el-menu>
     </el-aside>
     <el-container class="main-container">
-      <el-header class="header">
-        <div class="header-left">
-          <div class="collapse-btn" @click="toggleCollapse">
-            <el-icon v-if="isCollapse"><Expand /></el-icon>
-            <el-icon v-else><Fold /></el-icon>
-          </div>
-          <a href="/index.html" class="back-link" target="_self">← 返回首页</a>
-        </div>
-        <div class="header-right">
-          <el-dropdown>
-            <span class="user-info">
-              <el-avatar v-if="userStore.userInfo?.avatarUrl" :size="32" :src="userStore.userInfo.avatarUrl" />
-              <el-avatar v-else :size="32">{{ displayAvatar }}</el-avatar>
-              <span>{{ displayName }}</span>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item>个人中心</el-dropdown-item>
-                <el-dropdown-item @click="handleLogout">退出登录</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </el-header>
+      <AdminHeader :is-collapse="isCollapse" @toggle-collapse="toggleCollapse" />
+      <TabBar />
       <el-main class="main-content">
         <router-view />
       </el-main>
@@ -99,46 +98,22 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import { House, User, Document, Tools, Setting, Fold, Expand, Loading, Picture, VideoPlay } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
-import { useAppStore, useUserStore } from '../../stores'
+import { ref, computed } from 'vue'
+import { useRoute } from 'vue-router'
+import { useAppStore } from '../../stores'
+import AdminHeader from './components/AdminHeader.vue'
 
 const route = useRoute()
-const router = useRouter()
 const appStore = useAppStore()
-const userStore = useUserStore()
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
-
-const displayName = computed(() => {
-  return userStore.userInfo?.nickname || userStore.userInfo?.username || '未登录'
-})
-
-const displayAvatar = computed(() => {
-  const name = userStore.userInfo?.nickname || userStore.userInfo?.username || ''
-  return name.charAt(0).toUpperCase()
-})
-
-watch(() => userStore.isLoggingOut, (loggingOut) => {
-  if (loggingOut) {
-    userStore.resetLogoutState()
-  }
-})
 
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
 }
-
-const handleLogout = () => {
-  userStore.logout()
-  ElMessage.success('已退出登录')
-  window.location.href = '/index.html'
-}
 </script>
 
-<style scoped>
+<style scoped lang="scss">
 .loading-container {
   width: 100%;
   height: 100vh;
@@ -146,27 +121,13 @@ const handleLogout = () => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #f0f2f5;
-}
-
-.loading-icon {
-  color: #1890ff;
-  animation: spin 1s linear infinite;
+  background: var(--bg-background);
+  gap: 16px;
 }
 
 .loading-text {
-  margin-top: 16px;
-  color: #606266;
+  color: var(--text-secondary);
   font-size: 14px;
-}
-
-@keyframes spin {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .admin-app {
@@ -174,20 +135,78 @@ const handleLogout = () => {
 }
 
 .sidebar {
-  background: #001529;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-card);
   overflow: hidden;
-  transition: width 0.3s ease;
+  transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .logo {
-  height: 64px;
-  line-height: 64px;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 600;
-  color: #fff;
-  background: #002140;
+  height: $header-height;
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  gap: 12px;
+  border-bottom: 1px solid var(--border-card);
   transition: all 0.3s ease;
+}
+
+.logo-text {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  letter-spacing: -0.01em;
+}
+
+.sidebar-menu {
+  border-right: none;
+  padding: 8px;
+}
+
+.sidebar-menu :deep(.el-menu-item) {
+  border-radius: 8px;
+  margin-bottom: 2px;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+}
+
+.sidebar-menu :deep(.el-menu-item:hover) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sidebar-menu :deep(.el-menu-item.is-active) {
+  background: var(--color-primary);
+  color: #ffffff;
+}
+
+.sidebar-menu :deep(.el-menu-item i) {
+  font-size: 16px;
+  width: 24px;
+  text-align: center;
+}
+
+.sidebar-menu :deep(.el-sub-menu__title) {
+  border-radius: 8px;
+  margin-bottom: 2px;
+  color: var(--text-secondary);
+  transition: all 0.2s ease;
+}
+
+.sidebar-menu :deep(.el-sub-menu__title:hover) {
+  background: var(--bg-hover);
+  color: var(--text-primary);
+}
+
+.sidebar-menu :deep(.el-sub-menu__title i) {
+  font-size: 16px;
+  width: 24px;
+  text-align: center;
+}
+
+.sidebar-menu :deep(.el-sub-menu .el-menu-item) {
+  padding-left: 48px !important;
 }
 
 .main-container {
@@ -195,58 +214,8 @@ const handleLogout = () => {
   flex-direction: column;
 }
 
-.header {
-  background: #fff;
-  border-bottom: 1px solid #e8e8e8;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 24px;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.collapse-btn {
-  cursor: pointer;
-  font-size: 20px;
-  color: #1d1d1f;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: 4px;
-  transition: all 0.2s;
-}
-
-.collapse-btn:hover {
-  background: #f5f5f7;
-}
-
-.back-link {
-  color: #1890ff;
-  text-decoration: none;
-  font-size: 14px;
-}
-
-.back-link:hover {
-  text-decoration: underline;
-}
-
-.user-info {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  cursor: pointer;
-  outline: none;
-}
-
 .main-content {
-  background: #f0f2f5;
+  background: var(--bg-background);
   padding: 24px;
   overflow-y: auto;
 }

@@ -1,24 +1,30 @@
 <template>
   <div class="users-view">
     <el-config-provider :locale="zhCn">
-      <ListFilter
-        v-model="filterValues"
-        :filter-config="filterConfig"
-        @search="handleSearch"
-        @reset="handleReset"
-      />
-      <el-card>
-        <template #header>
-          <div class="card-header">
-            <span class="card-title">用户管理</span>
-            <el-button type="primary" @click="handleAdd">添加用户</el-button>
-          </div>
-        </template>
+      <BreadcrumbNav />
+      <div class="page-header">
+        <h1 class="page-title">用户管理</h1>
+        <p class="page-desc">管理系统用户账号、权限和状态</p>
+      </div>
+
+      <div class="page-card">
+        <div class="card-toolbar">
+          <ListFilter
+            v-model="filterValues"
+            :filter-config="filterConfig"
+            @search="handleSearch"
+            @reset="handleReset"
+          />
+          <el-button type="primary" @click="handleAdd">
+            <i class="fa-solid fa-plus" style="margin-right: 6px"></i>
+            添加用户
+          </el-button>
+        </div>
         <el-table :data="tableData" style="width: 100%" v-loading="loading">
           <el-table-column label="头像" width="80">
             <template #default="{ row }">
               <el-avatar v-if="row.avatarUrl" :src="row.avatarUrl" :size="40" />
-              <el-avatar v-else :size="40">
+              <el-avatar v-else :size="40" style="background: var(--color-primary);">
                 {{ row.nickname?.charAt(0) }}
               </el-avatar>
             </template>
@@ -35,22 +41,27 @@
           </el-table-column>
           <el-table-column label="用户类型" width="100">
             <template #default="{ row }">
-              <el-tag :type="row.userType === 1 ? 'danger' : 'primary'">
+              <el-tag :type="row.userType === 1 ? 'danger' : 'primary'" round size="small">
                 {{ getUserTypeText(row.userType) }}
               </el-tag>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="100">
             <template #default="{ row }">
-              <el-tag :type="row.status === 1 ? 'success' : 'info'">
+              <el-tag :type="row.status === 1 ? 'success' : 'info'" round size="small">
                 {{ getStatusText(row.status) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="200">
+          <el-table-column label="操作" width="160" fixed="right">
             <template #default="{ row }">
-              <el-button size="small" type="primary" @click="handleEdit(row)">编辑</el-button>
-              <el-button size="small" type="danger" @click="handleDelete(row)">删除</el-button>
+              <el-button size="small" @click="handleEdit(row)">
+                <i class="fa-solid fa-pen" style="margin-right: 4px"></i>
+                编辑
+              </el-button>
+              <el-button size="small" type="danger" text @click="handleDelete(row)">
+                <i class="fa-solid fa-trash"></i>
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -65,7 +76,7 @@
             @current-change="handleCurrentChange"
           />
         </div>
-      </el-card>
+      </div>
 
       <UserForm
         v-model:visible="formVisible"
@@ -83,6 +94,7 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ListFilter from '@admin/components/ListFilter.vue'
 import UserForm from '@admin/components/UserForm.vue'
 import { userApi } from '@admin/api/user'
+import BreadcrumbNav from '@admin/components/BreadcrumbNav.vue'
 
 const currentPage = ref(1)
 const pageSize = ref(10)
@@ -101,52 +113,21 @@ const filterValues = ref({
 })
 
 const filterConfig = ref([
+  { key: 'username', label: '用户名', type: 'input', placeholder: '请输入用户名' },
+  { key: 'nickname', label: '昵称', type: 'input', placeholder: '请输入昵称' },
   {
-    key: 'username',
-    label: '用户名',
-    type: 'input',
-    placeholder: '请输入用户名'
+    key: 'gender', label: '性别', type: 'select',
+    options: [{ label: '全部', value: '' }, { label: '男', value: 1 }, { label: '女', value: 2 }, { label: '未知', value: 0 }]
   },
   {
-    key: 'nickname',
-    label: '昵称',
-    type: 'input',
-    placeholder: '请输入昵称'
+    key: 'status', label: '状态', type: 'select',
+    options: [{ label: '全部', value: '' }, { label: '正常', value: 1 }, { label: '禁用', value: 0 }]
   },
   {
-    key: 'gender',
-    label: '性别',
-    type: 'select',
-    options: [
-      { label: '全部', value: '' },
-      { label: '男', value: 1 },
-      { label: '女', value: 2 },
-      { label: '未知', value: 0 }
-    ]
-  },
-  {
-    key: 'status',
-    label: '状态',
-    type: 'select',
-    options: [
-      { label: '全部', value: '' },
-      { label: '正常', value: 1 },
-      { label: '禁用', value: 0 }
-    ]
-  },
-  {
-    key: 'userType',
-    label: '用户类型',
-    type: 'select',
-    options: [
-      { label: '全部', value: '' },
-      { label: '管理员', value: 1 },
-      { label: '普通用户', value: 2 }
-    ]
+    key: 'userType', label: '用户类型', type: 'select',
+    options: [{ label: '全部', value: '' }, { label: '管理员', value: 1 }, { label: '普通用户', value: 2 }]
   }
 ])
-
-
 
 const getGenderText = (gender) => {
   const map = { 0: '未知', 1: '男', 2: '女' }
@@ -166,11 +147,7 @@ const getStatusText = (status) => {
 const fetchUsers = async () => {
   loading.value = true
   try {
-    const params = {
-      page: currentPage.value,
-      size: pageSize.value,
-      ...filterValues.value
-    }
+    const params = { page: currentPage.value, size: pageSize.value, ...filterValues.value }
     const res = await userApi.getPage(params)
     tableData.value = res.data.records || res.data.list || []
     total.value = res.data.total || 0
@@ -188,71 +165,51 @@ const handleSearch = (filters) => {
 }
 
 const handleReset = () => {
-  filterValues.value = {
-    username: '',
-    nickname: '',
-    gender: '',
-    status: '',
-    userType: ''
-  }
+  filterValues.value = { username: '', nickname: '', gender: '', status: '', userType: '' }
   currentPage.value = 1
   fetchUsers()
 }
 
-const handleSizeChange = (val) => {
-  pageSize.value = val
-  currentPage.value = 1
-  fetchUsers()
-}
-
-const handleCurrentChange = (val) => {
-  currentPage.value = val
-  fetchUsers()
-}
-
-const handleAdd = () => {
-  editingUserId.value = null
-  formVisible.value = true
-}
-
-const handleEdit = (row) => {
-  editingUserId.value = row.id
-  formVisible.value = true
-}
+const handleSizeChange = (val) => { pageSize.value = val; currentPage.value = 1; fetchUsers() }
+const handleCurrentChange = (val) => { currentPage.value = val; fetchUsers() }
+const handleAdd = () => { editingUserId.value = null; formVisible.value = true }
+const handleEdit = (row) => { editingUserId.value = row.id; formVisible.value = true }
 
 const handleDelete = async (row) => {
   try {
     await ElMessageBox.confirm(`确定要删除用户「${row.nickname || row.username}」吗?`, '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+      confirmButtonText: '确定', cancelButtonText: '取消', type: 'warning'
     })
     await userApi.delete(row.id)
     ElMessage.success('删除成功')
     fetchUsers()
   } catch (e) {
-    if (e !== 'cancel') {
-      ElMessage.error(e.response?.data?.message || '删除失败')
-    }
+    if (e !== 'cancel') ElMessage.error(e.response?.data?.message || '删除失败')
   }
 }
 
-onMounted(() => {
-  fetchUsers()
-})
+onMounted(() => { fetchUsers() })
 </script>
 
-<style scoped>
-.card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+<style scoped lang="scss">
+.page-header { margin-bottom: 24px; }
+.page-title { font-size: 24px; font-weight: 600; color: var(--text-primary); margin: 0 0 8px 0; }
+.page-desc { font-size: 14px; color: var(--text-secondary); margin: 0; }
+
+.page-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  padding: 24px;
 }
 
-.card-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1d1d1f;
+.card-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 20px;
+  gap: 16px;
+  flex-wrap: wrap;
 }
 
 .pagination-wrapper {

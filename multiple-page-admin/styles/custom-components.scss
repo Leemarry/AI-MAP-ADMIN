@@ -1,0 +1,353 @@
+// ==========================================
+// 自定义组件样式规范
+// 说明如何在非 Element Plus 组件中使用设计令牌
+// ==========================================
+
+// 必须首先引入设计令牌，因为使用了其中的 SCSS 变量
+@use './design-tokens.scss' as *;
+
+// ==========================================
+// 1. 卡片组件示例
+// ==========================================
+.custom-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-md);
+  padding: $spacing-lg;
+  transition: box-shadow $transition-default;
+
+  &:hover {
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.custom-card-header {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: $spacing-md;
+}
+
+.custom-card-body {
+  color: var(--text-secondary);
+  line-height: 1.6;
+}
+
+// ==========================================
+// 2. 按钮组件示例
+// ==========================================
+.custom-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: $spacing-sm;
+  padding: $spacing-sm $spacing-lg;
+  border-radius: $radius-md;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all $transition-default;
+  border: none;
+
+  &--primary {
+    background: var(--color-primary);
+    color: #ffffff;
+
+    &:hover {
+      background: #6d28d9;
+    }
+
+    &:active {
+      background: #5b21b6;
+    }
+  }
+
+  &--secondary {
+    background: var(--bg-card);
+    color: var(--text-primary);
+    border: 1px solid var(--border-input);
+
+    &:hover {
+      border-color: var(--color-primary);
+      color: var(--color-primary);
+    }
+  }
+
+  &--ghost {
+    background: transparent;
+    color: var(--text-secondary);
+
+    &:hover {
+      background: var(--bg-hover);
+      color: var(--color-primary);
+    }
+  }
+}
+
+// ==========================================
+// 3. 输入框组件示例
+// ==========================================
+.custom-input {
+  width: 100%;
+  padding: $spacing-sm $spacing-md;
+  background: var(--bg-input);
+  border: 1px solid var(--border-input);
+  border-radius: $radius-md;
+  color: var(--text-primary);
+  font-size: 14px;
+  transition: all $transition-default;
+
+  &:hover {
+    border-color: var(--color-primary);
+  }
+
+  &:focus {
+    outline: none;
+    border-color: var(--color-primary);
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.1);
+  }
+
+  &::placeholder {
+    color: var(--text-muted);
+  }
+}
+
+// ==========================================
+// 4. 徽章组件示例
+// ==========================================
+.custom-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px $spacing-sm;
+  border-radius: $radius-full;
+  font-size: 12px;
+  font-weight: 500;
+
+  &--primary {
+    background: var(--color-primary);
+    color: #ffffff;
+  }
+
+  &--success {
+    background: var(--color-success);
+    color: #ffffff;
+  }
+
+  &--warning {
+    background: var(--color-warning);
+    color: #ffffff;
+  }
+
+  &--danger {
+    background: var(--color-danger);
+    color: #ffffff;
+  }
+
+  &--info {
+    background: var(--color-info);
+    color: #ffffff;
+  }
+
+  &--light {
+    background: var(--bg-hover);
+    color: var(--text-secondary);
+  }
+}
+
+// ==========================================
+// 5. 分隔线组件示例
+// ==========================================
+.custom-divider {
+  height: 1px;
+  background: var(--border-card);
+  margin: $spacing-lg 0;
+}
+
+// ==========================================
+// 6. 提示框组件示例
+// ==========================================
+.custom-alert {
+  padding: $spacing-md $spacing-lg;
+  border-radius: $radius-md;
+  display: flex;
+  align-items: flex-start;
+  gap: $spacing-sm;
+
+  &--success {
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid var(--color-success);
+    color: var(--color-success);
+  }
+
+  &--warning {
+    background: rgba(245, 158, 11, 0.1);
+    border: 1px solid var(--color-warning);
+    color: var(--color-warning);
+  }
+
+  &--danger {
+    background: rgba(239, 68, 68, 0.1);
+    border: 1px solid var(--color-danger);
+    color: var(--color-danger);
+  }
+
+  &--info {
+    background: rgba(6, 182, 212, 0.1);
+    border: 1px solid var(--color-info);
+    color: var(--color-info);
+  }
+}
+
+// ==========================================
+// 7. 统计卡片组件示例
+// ==========================================
+.custom-stat-card {
+  @include card-base;
+  padding: $spacing-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-sm;
+}
+
+.custom-stat-value {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.custom-stat-label {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.custom-stat-change {
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &--up {
+    color: var(--color-success);
+  }
+
+  &--down {
+    color: var(--color-danger);
+  }
+}
+
+// ==========================================
+// 8. 头像组件示例
+// ==========================================
+.custom-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: $radius-full;
+  background: var(--color-primary);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+  font-size: 16px;
+
+  &--sm {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  &--lg {
+    width: 48px;
+    height: 48px;
+    font-size: 18px;
+  }
+}
+
+// ==========================================
+// 9. 标签组组件示例
+// ==========================================
+.custom-tag-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $spacing-sm;
+}
+
+.custom-tag {
+  padding: 4px $spacing-sm;
+  background: var(--bg-hover);
+  color: var(--text-secondary);
+  border-radius: $radius-sm;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+
+  &--primary {
+    background: rgba(124, 58, 237, 0.1);
+    color: var(--color-primary);
+  }
+}
+
+// ==========================================
+// 10. 进度条组件示例
+// ==========================================
+.custom-progress {
+  width: 100%;
+  height: 8px;
+  background: var(--bg-hover);
+  border-radius: $radius-full;
+  overflow: hidden;
+}
+
+.custom-progress-bar {
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: $radius-full;
+  transition: width 0.3s ease;
+
+  &--success {
+    background: var(--color-success);
+  }
+
+  &--warning {
+    background: var(--color-warning);
+  }
+
+  &--danger {
+    background: var(--color-danger);
+  }
+}
+
+// ==========================================
+// 使用指南
+// ==========================================
+/*
+在你的 Vue 组件中这样使用：
+
+<template>
+  <div class="custom-card">
+    <div class="custom-card-header">标题</div>
+    <div class="custom-card-body">内容...</div>
+  </div>
+  
+  <button class="custom-btn custom-btn--primary">
+    <i class="fa-solid fa-plus"></i>
+    按钮
+  </button>
+  
+  <input class="custom-input" placeholder="输入..." />
+  
+  <span class="custom-badge custom-badge--primary">徽章</span>
+</template>
+
+<style scoped lang="scss">
+// 不需要额外引入，设计令牌已通过 vite.config.js 自动注入
+.custom-card {
+  // 直接使用 SCSS 变量和 CSS 变量
+  padding: $spacing-lg;
+  background: var(--bg-card);
+}
+</style>
+*/

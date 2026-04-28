@@ -1,0 +1,167 @@
+// ==========================================
+// Design Tokens - SCSS Variables & CSS Custom Properties
+// ==========================================
+
+// ------------------------------------------
+// 1. CSS Custom Properties - Light Theme (Default)
+// ------------------------------------------
+:root {
+  // 背景色
+  --bg-background: #f5f5f7;
+  --bg-sidebar: #ffffff;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --bg-hover: #f5f5f7;
+
+  // 边框色
+  --border-card: #e5e5e7;
+  --border-input: #d2d2d7;
+
+  // 文字色
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-muted: #86868b;
+
+  // 主题色
+  --color-primary: #7c3aed;
+  --color-secondary: #3b82f6;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #06b6d4;
+
+  // 阴影
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 12px 24px rgba(0, 0, 0, 0.08);
+}
+
+// ------------------------------------------
+// 2. CSS Custom Properties - Dark Theme
+// ------------------------------------------
+[data-theme="dark"] {
+  // 背景色
+  --bg-background: #0f0f11;
+  --bg-sidebar: #16161a;
+  --bg-card: #1c1c21;
+  --bg-input: #27272a;
+  --bg-hover: #27272a;
+
+  // 边框色
+  --border-card: #2a2a30;
+  --border-input: #3f3f46;
+
+  // 文字色
+  --text-primary: #e4e4e7;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+
+  // 主题色（与亮色主题保持一致）
+  --color-primary: #7c3aed;
+  --color-secondary: #3b82f6;
+  --color-success: #10b981;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  --color-info: #06b6d4;
+
+  // 阴影
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-md: 0 4px 8px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 12px 24px rgba(0, 0, 0, 0.4);
+}
+
+// ------------------------------------------
+// 3. SCSS Variables - Global (Shared)
+// ------------------------------------------
+
+// 圆角
+$radius-sm: 8px;
+$radius-md: 12px;
+$radius-lg: 16px;
+$radius-xl: 20px;
+$radius-full: 9999px;
+
+// 间距
+$spacing-xs: 4px;
+$spacing-sm: 8px;
+$spacing-md: 16px;
+$spacing-lg: 24px;
+$spacing-xl: 32px;
+$spacing-2xl: 48px;
+
+// 侧边栏
+$sidebar-collapsed: 64px;
+$sidebar-expanded: 240px;
+$header-height: 56px;
+
+// 字体
+$font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+
+// 过渡动画
+$transition-default: 0.2s ease;
+$transition-slow: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+// ------------------------------------------
+// 4. Mixins
+// ------------------------------------------
+
+// 毛玻璃效果
+@mixin glass-effect {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  background: rgba(var(--bg-card), 0.8);
+}
+
+// 卡片基础样式
+@mixin card-base {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: $radius-lg;
+  box-shadow: var(--shadow-md);
+  transition: box-shadow $transition-default;
+
+  &:hover {
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+// 文本省略
+@mixin text-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// 自定义滚动条
+@mixin scrollbar-custom {
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: $radius-full;
+    opacity: 0.5;
+    transition: background $transition-default;
+
+    &:hover {
+      background: var(--text-secondary);
+    }
+  }
+}
+
+// ------------------------------------------
+// 5. Element Plus Theme - 已迁移到 element-theme.scss
+// ------------------------------------------
+// Element Plus 主题覆盖已统一在 element-theme.scss 中处理
+// 包含完整的 CSS 变量定义和组件样式覆盖
+
+// 滚动条全局样式
+body {
+  @include scrollbar-custom;
+}
