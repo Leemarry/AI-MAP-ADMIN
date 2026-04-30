@@ -20,9 +20,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
@@ -131,6 +128,7 @@ public class AuthServiceImpl implements AuthService {
     public LoginResponse login(LoginRequest request) {
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(User::getUsername, request.getUsername());
+        wrapper.last("LIMIT 1");
         User user = userMapper.selectOne(wrapper);
 
         if (user == null) {
@@ -141,19 +139,18 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("账号已被禁用");
         }
 
-        String inputPassword = DigestUtil.md5Hex(request.getPassword());
-        System.out.println(inputPassword);
+        String inputPassword = DigestUtil.md5Hex(request.getPassword() + user.getSalt());
         if (!inputPassword.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
 
-        String businessToken = JwtUtil.generateBusinessToken(user.getId(), user.getUsername());
-        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername());
+        String businessToken = JwtUtil.generateBusinessToken(user.getId(), user.getUsername(), user.getCompanyId());
+        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername(), user.getCompanyId());
 
         redisTemplate.opsForValue().set(USER_TOKEN_PREFIX + user.getId(), businessToken, BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
         String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
-        String ticketInfo = user.getId() + ":" + user.getUsername();
+        String ticketInfo = user.getId() + ":" + user.getUsername() + ":" + (user.getCompanyId() != null ? user.getCompanyId() : "");
         redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
         String avatarUrl = getAvatarUrl(user.getAvatar());
@@ -165,6 +162,7 @@ public class AuthServiceImpl implements AuthService {
                 .username(user.getUsername())
                 .nickname(user.getNickname())
                 .avatarUrl(avatarUrl)
+                .companyId(user.getCompanyId())
                 .ticket(temporaryTicket)
                 .build();
     }
@@ -207,11 +205,13 @@ public class AuthServiceImpl implements AuthService {
 
             Long userId = JwtUtil.getUserId(token);
             String username = JwtUtil.getUsername(token);
+            Long companyId = JwtUtil.getCompanyId(token);
 
             return VerifyResponse.builder()
                     .valid(true)
                     .userId(userId)
                     .username(username)
+                    .companyId(companyId)
                     .build();
         } catch (Exception e) {
             return VerifyResponse.builder()
@@ -248,6 +248,7 @@ public class AuthServiceImpl implements AuthService {
             redisTemplate.delete(SSO_TOKEN_PREFIX + userId);
             redisTemplate.opsForValue().set(TOKEN_BLACKLIST_PREFIX + token, "1", BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
+            LogUtils.warn(AuthServiceImpl.class, "登出处理异常: " + e.getMessage());
         }
     }
 
@@ -302,15 +303,15 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("账号已被禁用");
         }
 
-        String inputPassword = DigestUtil.md5Hex(request.getPassword());
+        String inputPassword = DigestUtil.md5Hex(request.getPassword() + user.getSalt());
         if (!inputPassword.equals(user.getPassword())) {
             throw new RuntimeException("密码错误");
         }
 
         String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
-        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername());
+        String ssoSessionToken = JwtUtil.generateSsoSessionToken(user.getId(), user.getUsername(), user.getCompanyId());
 
-        String ticketInfo = user.getId() + ":" + user.getUsername();
+        String ticketInfo = user.getId() + ":" + user.getUsername() + ":" + (user.getCompanyId() != null ? user.getCompanyId() : "");
         redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
         return SsoLoginResponse.builder()
@@ -343,12 +344,13 @@ public class AuthServiceImpl implements AuthService {
 
         String ticketInfo = ticketInfoObj.toString();
         String[] parts = ticketInfo.split(":");
-        if (parts.length != 2) {
+        if (parts.length < 2) {
             throw new RuntimeException("ticket 格式错误");
         }
 
         Long userId = Long.parseLong(parts[0]);
         String username = parts[1];
+        Long companyId = parts.length > 2 && !parts[2].isEmpty() ? Long.parseLong(parts[2]) : null;
 
         redisTemplate.delete(ticketKey);
 
@@ -357,7 +359,11 @@ public class AuthServiceImpl implements AuthService {
             throw new RuntimeException("用户不存在");
         }
 
-        String businessToken = JwtUtil.generateBusinessToken(userId, username); // 生成业务 Token ，用于后续请求
+        if (user.getStatus() != 1) {
+            throw new RuntimeException("账号已被禁用");
+        }
+
+        String businessToken = JwtUtil.generateBusinessToken(userId, username, companyId);
         redisTemplate.opsForValue().set(SSO_TOKEN_PREFIX + userId, businessToken, BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
         String avatarUrl = getAvatarUrl(user.getAvatar());
@@ -368,6 +374,7 @@ public class AuthServiceImpl implements AuthService {
                 .username(username)
                 .nickname(user.getNickname())
                 .avatarUrl(avatarUrl)
+                .companyId(user.getCompanyId())
                 .build();
     }
 
@@ -388,6 +395,7 @@ public class AuthServiceImpl implements AuthService {
             redisTemplate.delete(USER_TOKEN_PREFIX + userId);
             redisTemplate.opsForValue().set(TOKEN_BLACKLIST_PREFIX + token, "1", BUSINESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
         } catch (Exception e) {
+            LogUtils.warn(AuthServiceImpl.class, "SSO登出处理异常: " + e.getMessage());
         }
     }
 
@@ -465,6 +473,7 @@ public class AuthServiceImpl implements AuthService {
                 .username(user.getUsername())
                 .nickname(user.getNickname())
                 .avatarUrl(avatarUrl)
+                .companyId(user.getCompanyId())
                 .build();
     }
 
@@ -503,7 +512,7 @@ public class AuthServiceImpl implements AuthService {
             }
 
             String temporaryTicket = UUID.randomUUID().toString().replace("-", "");
-            String ticketInfo = user.getId() + ":" + user.getUsername();
+            String ticketInfo = user.getId() + ":" + user.getUsername() + ":" + (user.getCompanyId() != null ? user.getCompanyId() : "");
             redisTemplate.opsForValue().set(SSO_TICKET_PREFIX + temporaryTicket, ticketInfo, TEMPORARY_TICKET_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
             return temporaryTicket;

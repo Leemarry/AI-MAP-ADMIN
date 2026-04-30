@@ -55,4 +55,4 @@ spring.autoconfigure.exclude: org.springframework.boot.autoconfigure.jdbc.DataSo
 config:
   redisTimeout: 60
   # 配置重定向
-  redirecturl: http://localhost:8025/#/login
+  redirecturl: http://localhost:8025/login

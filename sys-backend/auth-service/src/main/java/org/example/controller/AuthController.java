@@ -192,7 +192,7 @@ public class AuthController {
      * - SSO 登录页自动调用此接口获取新 Ticket
      * - 使用新 Ticket 重定向回业务系统换取新的业务 Token
      * - 实现无感刷新，用户无需重新输入账号密码
-     *
+     *getTicket
      * @param ssoSessionToken SSO 会话 Token（从 Cookie 中读取）
      * @return 新的临时 Ticket
      */

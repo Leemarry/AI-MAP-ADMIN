@@ -129,4 +129,9 @@ public interface UserService {
      * 获取用户详情（包含头像URL）
      */
     UserDetailVO getUserDetailById(Long userId);
+
+    /**
+     * 为用户分配角色
+     */
+    void assignRoles(Long userId, List<Long> roleIds);
 }

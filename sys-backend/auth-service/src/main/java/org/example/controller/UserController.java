@@ -129,6 +129,18 @@ public class UserController {
         return Result.success(roles);
     }
 
+    /** 为用户分配角色 */
+    @PostMapping("/{userId}/roles")
+    public Result<Void> assignRoles(@PathVariable Long userId, @RequestBody List<Long> roleIds) {
+        try {
+            userService.assignRoles(userId, roleIds);
+            return Result.success();
+        } catch (Exception e) {
+            LogUtils.error(UserController.class, "分配角色失败: " + e.getMessage());
+            return Result.error(e.getMessage());
+        }
+    }
+
     @GetMapping("/{userId}/departments")
     public Result<List<Department>> getUserDepartments(@PathVariable Long userId) {
         List<Department> departments = userService.getUserDepartments(userId);

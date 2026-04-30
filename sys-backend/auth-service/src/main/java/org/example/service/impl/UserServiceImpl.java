@@ -8,13 +8,17 @@ import org.example.dto.UserCreateRequest;
 import org.example.dto.UserPageRequest;
 import org.example.dto.UserUpdateRequest;
 import org.example.entity.Department;
+import org.example.entity.Company;
 import org.example.entity.File;
 import org.example.entity.Role;
 import org.example.entity.User;
+import org.example.entity.UserRoleRelation;
 import org.example.feign.FileServiceClient;
+import org.example.mapper.CompanyMapper;
 import org.example.mapper.DepartmentMapper;
 import org.example.mapper.RoleMapper;
 import org.example.mapper.UserMapper;
+import org.example.mapper.UserRoleRelationMapper;
 import org.example.service.UserService;
 import org.example.utils.LogUtils;
 import org.example.vo.UserDetailVO;
@@ -28,6 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -42,6 +47,12 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private DepartmentMapper departmentMapper;
+
+    @Autowired
+    private CompanyMapper companyMapper;
+
+    @Autowired
+    private UserRoleRelationMapper userRoleRelationMapper;
 
     @Autowired
     private FileServiceClient fileServiceClient;
@@ -107,6 +118,9 @@ public class UserServiceImpl implements UserService {
         if (request.getUserType() != null) {
             wrapper.eq(User::getUserType, request.getUserType());
         }
+        if (request.getCompanyId() != null) {
+            wrapper.eq(User::getCompanyId, request.getCompanyId());
+        }
         wrapper.orderByDesc(User::getCreatedAt);
         
         Page<User> userPage = userMapper.selectPage(page, wrapper);
@@ -146,6 +160,19 @@ public class UserServiceImpl implements UserService {
                 LogUtils.error(UserServiceImpl.class, "批量查询文件失败: " + e.getMessage());
             }
         }
+
+        for (UserDetailVO vo : detailVOs) {
+            if (vo.getCompanyId() != null) {
+                Company company = companyMapper.selectById(vo.getCompanyId());
+                if (company != null) {
+                    vo.setCompanyName(company.getCompanyName());
+                }
+            }
+            List<Role> roles = roleMapper.selectRolesByUserId(vo.getId());
+            if (roles != null && !roles.isEmpty()) {
+                vo.setRoleNames(roles.stream().map(Role::getRoleName).collect(Collectors.toList()));
+            }
+        }
         
         resultPage.setRecords(detailVOs);
         return resultPage;
@@ -156,14 +183,19 @@ public class UserServiceImpl implements UserService {
     public User createUser(UserCreateRequest request) {
         LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
         wrapper.eq(User::getUsername, request.getUsername());
+        if (request.getCompanyId() != null) {
+            wrapper.eq(User::getCompanyId, request.getCompanyId());
+        }
         if (userMapper.selectCount(wrapper) > 0) {
-            throw new RuntimeException("用户名已存在");
+            throw new RuntimeException("该公司下用户名已存在");
         }
 
-        wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(User::getEmail, request.getEmail());
-        if (request.getEmail() != null && !request.getEmail().isEmpty() && userMapper.selectCount(wrapper) > 0) {
-            throw new RuntimeException("该邮箱已被注册，请更换邮箱！");
+        if (request.getEmail() != null && !request.getEmail().isEmpty()) {
+            wrapper = new LambdaQueryWrapper<>();
+            wrapper.eq(User::getEmail, request.getEmail());
+            if (userMapper.selectCount(wrapper) > 0) {
+                throw new RuntimeException("该邮箱已被注册，请更换邮箱！");
+            }
         }
         
         User user = new User();
@@ -175,12 +207,26 @@ public class UserServiceImpl implements UserService {
         user.setUserType(request.getUserType() != null ? request.getUserType() : 2);
         user.setStatus(1);
         user.setAvatar(request.getAvatar());
+        user.setCompanyId(request.getCompanyId());
         
         String salt = UUID.randomUUID().toString().replace("-", "").substring(0, 16);
         user.setSalt(salt);
         user.setPassword(DigestUtil.md5Hex(request.getPassword() + salt));
         
         userMapper.insert(user);
+
+        if (request.getRoleIds() != null && !request.getRoleIds().isEmpty()) {
+            LocalDateTime now = LocalDateTime.now();
+            for (Long roleId : request.getRoleIds()) {
+                UserRoleRelation relation = new UserRoleRelation();
+                relation.setUserId(user.getId());
+                relation.setRoleId(roleId);
+                relation.setCreatedAt(now);
+                relation.setUpdatedAt(now);
+                userRoleRelationMapper.insert(relation);
+            }
+        }
+
         return user;
     }
 
@@ -219,8 +265,28 @@ public class UserServiceImpl implements UserService {
         if (request.getAvatar() != null) {
             user.setAvatar(request.getAvatar());
         }
+        if (request.getCompanyId() != null) {
+            user.setCompanyId(request.getCompanyId());
+        }
 
         userMapper.updateById(user);
+
+        if (request.getRoleIds() != null) {
+            LambdaQueryWrapper<UserRoleRelation> deleteWrapper = new LambdaQueryWrapper<>();
+            deleteWrapper.eq(UserRoleRelation::getUserId, userId);
+            userRoleRelationMapper.delete(deleteWrapper);
+            if (!request.getRoleIds().isEmpty()) {
+                LocalDateTime now = LocalDateTime.now();
+                for (Long roleId : request.getRoleIds()) {
+                    UserRoleRelation relation = new UserRoleRelation();
+                    relation.setUserId(userId);
+                    relation.setRoleId(roleId);
+                    relation.setCreatedAt(now);
+                    relation.setUpdatedAt(now);
+                    userRoleRelationMapper.insert(relation);
+                }
+            }
+        }
     }
 
     @Override
@@ -239,7 +305,11 @@ public class UserServiceImpl implements UserService {
                 throw new RuntimeException("删除用户头像失败");
             }
         }
-        
+
+        LambdaQueryWrapper<UserRoleRelation> urWrapper = new LambdaQueryWrapper<>();
+        urWrapper.eq(UserRoleRelation::getUserId, userId);
+        userRoleRelationMapper.delete(urWrapper);
+
         userMapper.deleteById(userId);
     }
 
@@ -251,6 +321,17 @@ public class UserServiceImpl implements UserService {
         }
         
         UserDetailVO vo = convertToUserDetailVO(user);
+
+        if (user.getCompanyId() != null) {
+            Company company = companyMapper.selectById(user.getCompanyId());
+            if (company != null) {
+                vo.setCompanyName(company.getCompanyName());
+            }
+        }
+        List<Role> roles = roleMapper.selectRolesByUserId(userId);
+        if (roles != null && !roles.isEmpty()) {
+            vo.setRoleNames(roles.stream().map(Role::getRoleName).collect(Collectors.toList()));
+        }
         
         if (user.getAvatar() != null) {
             try {
@@ -264,6 +345,29 @@ public class UserServiceImpl implements UserService {
         }
         
         return vo;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void assignRoles(Long userId, List<Long> roleIds) {
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new RuntimeException("用户不存在");
+        }
+        LambdaQueryWrapper<UserRoleRelation> deleteWrapper = new LambdaQueryWrapper<>();
+        deleteWrapper.eq(UserRoleRelation::getUserId, userId);
+        userRoleRelationMapper.delete(deleteWrapper);
+        if (roleIds != null && !roleIds.isEmpty()) {
+            LocalDateTime now = LocalDateTime.now();
+            for (Long roleId : roleIds) {
+                UserRoleRelation relation = new UserRoleRelation();
+                relation.setUserId(userId);
+                relation.setRoleId(roleId);
+                relation.setCreatedAt(now);
+                relation.setUpdatedAt(now);
+                userRoleRelationMapper.insert(relation);
+            }
+        }
     }
 
     private UserInfoVO convertToUserInfoVO(User user) {

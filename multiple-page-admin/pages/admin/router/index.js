@@ -14,6 +14,9 @@ import AgentsView from '@admin/views/agents/AgentsView.vue'
 import ProjectsView from '@admin/views/projects/ProjectsView.vue'
 import TeamView from '@admin/views/team/TeamView.vue'
 import FilesView from '@admin/views/files/FilesView.vue'
+import CompanyView from '@admin/views/company/CompanyView.vue'
+import MenuView from '@admin/views/menu/MenuView.vue'
+import RoleView from '@admin/views/role/RoleView.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -107,6 +110,24 @@ const router = createRouter({
       name: 'files',
       component: FilesView,
       meta: { title: '文件管理' }
+    },
+    {
+      path: '/company',
+      name: 'company',
+      component: CompanyView,
+      meta: { title: '公司管理' }
+    },
+    {
+      path: '/menus',
+      name: 'menus',
+      component: MenuView,
+      meta: { title: '菜单管理' }
+    },
+    {
+      path: '/roles',
+      name: 'roles',
+      component: RoleView,
+      meta: { title: '角色管理' }
     }
   ]
 })

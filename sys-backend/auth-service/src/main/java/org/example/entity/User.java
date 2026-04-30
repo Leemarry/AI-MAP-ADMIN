@@ -38,6 +38,9 @@ public class User {
     
     private Integer userType;
     
+    /** 所属公司ID */
+    private Long companyId;
+    
     private String lastLoginIp;
     
     private LocalDateTime lastLoginTime;

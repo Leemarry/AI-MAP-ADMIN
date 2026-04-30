@@ -35,10 +35,22 @@ public interface RoleMapper extends BaseMapper<Role> {
      * SQL 查询逻辑：
      * SELECT r.* FROM roles r 
      * INNER JOIN user_role_relation ur ON r.id = ur.role_id 
-     * WHERE ur.user_id = #{userId} AND r.deleted_at IS NULL
+     * WHERE ur.user_id = #{userId} AND r.status = 1 AND r.deleted_at IS NULL
      */
     @Select("SELECT r.* FROM roles r " +
             "INNER JOIN user_role_relation ur ON r.id = ur.role_id " +
-            "WHERE ur.user_id = #{userId} AND r.deleted_at IS NULL")
+            "WHERE ur.user_id = #{userId} AND r.status = 1 AND r.deleted_at IS NULL")
     List<Role> selectRolesByUserId(@Param("userId") Long userId);
+
+    /**
+     * 根据公司ID查询角色列表
+     */
+    @Select("SELECT * FROM roles WHERE company_id = #{companyId} AND status = 1 AND deleted_at IS NULL ORDER BY sort ASC")
+    List<Role> selectRolesByCompanyId(@Param("companyId") Long companyId);
+
+    /**
+     * 查询所有角色（含全局角色和指定公司角色）
+     */
+    @Select("SELECT * FROM roles WHERE status = 1 AND deleted_at IS NULL ORDER BY sort ASC")
+    List<Role> selectAllRoles();
 }

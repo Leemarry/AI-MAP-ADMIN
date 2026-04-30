@@ -27,4 +27,6 @@ public class UserPageRequest {
     private Integer status;
     private Integer gender;
     private Integer userType;
+    /** 所属公司ID筛选 */
+    private Long companyId;
 }

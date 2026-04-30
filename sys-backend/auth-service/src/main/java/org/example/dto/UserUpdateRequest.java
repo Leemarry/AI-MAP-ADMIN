@@ -2,6 +2,8 @@ package org.example.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 更新用户请求 DTO
  * 
@@ -27,4 +29,8 @@ public class UserUpdateRequest {
     private Integer userType;
     private Integer status;
     private Long avatar;
+    /** 所属公司ID */
+    private Long companyId;
+    /** 角色ID列表 */
+    private List<Long> roleIds;
 }

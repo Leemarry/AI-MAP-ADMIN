@@ -3,15 +3,13 @@ package org.example.util;
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.JWTCreator;
 import com.auth0.jwt.algorithms.Algorithm;
-import com.auth0.jwt.exceptions.JWTDecodeException;
 import com.auth0.jwt.exceptions.TokenExpiredException;
+import com.auth0.jwt.interfaces.Claim;
 import com.auth0.jwt.interfaces.DecodedJWT;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 /**
  * JWT 工具类
@@ -44,26 +42,29 @@ public class JwtUtil {
         SSO_SESSION_TOKEN_EXPIRE_SECONDS = expireSeconds;
     }
 
-    public static String generateBusinessToken(Long userId, String username) {
-        return generateToken(userId, username, BUSINESS_TOKEN_EXPIRE_SECONDS);
+    public static String generateBusinessToken(Long userId, String username, Long companyId) {
+        return generateToken(userId, username, companyId, BUSINESS_TOKEN_EXPIRE_SECONDS);
     }
 
-    public static String generateSsoSessionToken(Long userId, String username) {
-        return generateToken(userId, username, SSO_SESSION_TOKEN_EXPIRE_SECONDS);
+    public static String generateSsoSessionToken(Long userId, String username, Long companyId) {
+        return generateToken(userId, username, companyId, SSO_SESSION_TOKEN_EXPIRE_SECONDS);
     }
 
-    private static String generateToken(Long userId, String username, long expireSeconds) {
+    private static String generateToken(Long userId, String username, Long companyId, long expireSeconds) {
         Date now = new Date();
         Date expireDate = new Date(now.getTime() + expireSeconds * 1000);
 
         Algorithm algorithm = Algorithm.HMAC256(SECRET_KEY);
-        return JWT.create()
+        JWTCreator.Builder builder = JWT.create()
                 .withClaim("userId", userId)
                 .withClaim("username", username)
                 .withIssuedAt(now)
                 .withExpiresAt(expireDate)
-                .withIssuer(ISSUER)
-                .sign(algorithm);
+                .withIssuer(ISSUER);
+        if (companyId != null) {
+            builder.withClaim("companyId", companyId);
+        }
+        return builder.sign(algorithm);
     }
 
     public static DecodedJWT parseToken(String token) {
@@ -85,6 +86,15 @@ public class JwtUtil {
     public static String getUsername(String token) {
         DecodedJWT decoded = parseToken(token);
         return decoded.getClaim("username").asString();
+    }
+
+    public static Long getCompanyId(String token) {
+        DecodedJWT decoded = parseToken(token);
+        Claim claim = decoded.getClaim("companyId");
+        if (claim == null || claim.isNull()) {
+            return null;
+        }
+        return claim.asLong();
     }
 
     public static boolean isTokenExpired(String token) {

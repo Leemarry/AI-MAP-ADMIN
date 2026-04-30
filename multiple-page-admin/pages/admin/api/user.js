@@ -19,5 +19,9 @@ export const userApi = {
 
   delete(id) {
     return request.delete(`/user/${id}`)
+  },
+
+  assignRoles(userId, roleIds) {
+    return request.post(`/user/${userId}/roles`, roleIds)
   }
 }

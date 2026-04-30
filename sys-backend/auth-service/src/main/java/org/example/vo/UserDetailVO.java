@@ -3,6 +3,7 @@ package org.example.vo;
 import lombok.Data;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 用户详情 VO
@@ -38,4 +39,10 @@ public class UserDetailVO {
     private Integer userType;
     private Integer status;
     private LocalDateTime createdAt;
+    /** 所属公司ID */
+    private Long companyId;
+    /** 所属公司名称 */
+    private String companyName;
+    /** 角色名称列表 */
+    private List<String> roleNames;
 }

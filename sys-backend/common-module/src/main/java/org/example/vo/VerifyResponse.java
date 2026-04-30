@@ -16,4 +16,7 @@ public class VerifyResponse {
     private Long userId;
     
     private String username;
+
+    /** 所属公司ID */
+    private Long companyId;
 }

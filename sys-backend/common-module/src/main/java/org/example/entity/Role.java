@@ -24,6 +24,9 @@ public class Role {
     
     private Integer sort;
     
+    /** 所属公司ID（NULL表示全局角色） */
+    private Long companyId;
+    
     private LocalDateTime createdAt;
     
     private LocalDateTime updatedAt;

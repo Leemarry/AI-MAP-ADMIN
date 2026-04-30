@@ -34,6 +34,20 @@
           <el-table-column prop="nickname" label="昵称" width="120" />
           <el-table-column prop="email" label="邮箱" />
           <el-table-column prop="phone" label="手机号" width="130" />
+          <el-table-column label="所属公司" width="120">
+            <template #default="{ row }">
+              <el-tag v-if="row.companyName" type="primary" round size="small">{{ row.companyName }}</el-tag>
+              <el-tag v-else type="info" round size="small">无</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="角色" width="150">
+            <template #default="{ row }">
+              <template v-if="row.roleNames && row.roleNames.length > 0">
+                <el-tag v-for="name in row.roleNames" :key="name" round size="small" style="margin-right: 4px; margin-bottom: 2px;">{{ name }}</el-tag>
+              </template>
+              <el-tag v-else type="info" round size="small">无</el-tag>
+            </template>
+          </el-table-column>
           <el-table-column label="性别" width="80">
             <template #default="{ row }">
               {{ getGenderText(row.gender) }}
@@ -94,6 +108,7 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import ListFilter from '@admin/components/ListFilter.vue'
 import UserForm from '@admin/components/UserForm.vue'
 import { userApi } from '@admin/api/user'
+import { companyApi } from '@admin/api/company'
 import BreadcrumbNav from '@admin/components/BreadcrumbNav.vue'
 
 const currentPage = ref(1)
@@ -109,7 +124,8 @@ const filterValues = ref({
   nickname: '',
   gender: '',
   status: '',
-  userType: ''
+  userType: '',
+  companyId: ''
 })
 
 const filterConfig = ref([
@@ -122,6 +138,10 @@ const filterConfig = ref([
   {
     key: 'status', label: '状态', type: 'select',
     options: [{ label: '全部', value: '' }, { label: '正常', value: 1 }, { label: '禁用', value: 0 }]
+  },
+  {
+    key: 'companyId', label: '所属公司', type: 'select',
+    options: [{ label: '全部', value: '' }]
   },
   {
     key: 'userType', label: '用户类型', type: 'select',
@@ -142,6 +162,22 @@ const getUserTypeText = (userType) => {
 const getStatusText = (status) => {
   const map = { 0: '禁用', 1: '正常' }
   return map[status] || '未知'
+}
+
+const loadCompanyOptions = async () => {
+  try {
+    const res = await companyApi.listAll()
+    const options = [{ label: '全部', value: '' }]
+    if (res.data) {
+      res.data.forEach(c => options.push({ label: c.companyName, value: c.companyId }))
+    }
+    filterConfig.value = filterConfig.value.map(f => {
+      if (f.key === 'companyId') return { ...f, options }
+      return f
+    })
+  } catch (e) {
+    console.error('获取公司列表失败', e)
+  }
 }
 
 const fetchUsers = async () => {
@@ -165,7 +201,7 @@ const handleSearch = (filters) => {
 }
 
 const handleReset = () => {
-  filterValues.value = { username: '', nickname: '', gender: '', status: '', userType: '' }
+  filterValues.value = { username: '', nickname: '', gender: '', status: '', userType: '', companyId: '' }
   currentPage.value = 1
   fetchUsers()
 }
@@ -188,7 +224,7 @@ const handleDelete = async (row) => {
   }
 }
 
-onMounted(() => { fetchUsers() })
+onMounted(() => { fetchUsers(); loadCompanyOptions() })
 </script>
 
 <style scoped lang="scss">

@@ -39,6 +39,16 @@
           <el-option label="正常" :value="1" />
         </el-select>
       </el-form-item>
+      <el-form-item label="所属公司" prop="companyId">
+        <el-select v-model="formData.companyId" placeholder="请选择所属公司" clearable style="width: 100%" @change="handleCompanyChange">
+          <el-option v-for="c in companyList" :key="c.companyId" :label="c.companyName" :value="c.companyId" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="角色" prop="roleIds">
+        <el-select v-model="formData.roleIds" multiple placeholder="请选择角色" style="width: 100%">
+          <el-option v-for="r in roleList" :key="r.id" :label="r.roleName" :value="r.id" />
+        </el-select>
+      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="handleClose">取消</el-button>
@@ -52,6 +62,8 @@ import { ref, reactive, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import AvatarUpload from './AvatarUpload.vue'
 import { userApi } from '../api/user'
+import { companyApi } from '../api/company'
+import { roleApi } from '../api/role'
 
 const props = defineProps({
   visible: {
@@ -74,6 +86,8 @@ const dialogVisible = computed({
 const isEdit = computed(() => !!props.userId)
 const formRef = ref(null)
 const loading = ref(false)
+const companyList = ref([])
+const roleList = ref([])
 
 const defaultFormData = () => ({
   username: '',
@@ -85,7 +99,9 @@ const defaultFormData = () => ({
   userType: 2,
   status: 1,
   avatar: '',
-  avatarUrl: ''
+  avatarUrl: '',
+  companyId: null,
+  roleIds: []
 })
 
 const formData = reactive(defaultFormData())
@@ -114,6 +130,8 @@ const formRules = {
 watch(dialogVisible, async (visible) => {
   if (visible) {
     Object.assign(formData, defaultFormData())
+    loadCompanyList()
+    loadRoleList(null)
     formRef.value?.clearValidate()
     if (props.userId) {
       await loadUserDetail(props.userId)
@@ -125,9 +143,33 @@ const loadUserDetail = async (id) => {
   try {
     const res = await userApi.getById(id)
     Object.assign(formData, res.data)
+    loadRoleList(res.data.companyId)
   } catch (e) {
     ElMessage.error('获取用户详情失败')
   }
+}
+
+const loadCompanyList = async () => {
+  try {
+    const res = await companyApi.listAll()
+    companyList.value = res.data || []
+  } catch (e) {
+    console.error('获取公司列表失败', e)
+  }
+}
+
+const loadRoleList = async (companyId) => {
+  try {
+    const res = await roleApi.getList({ companyId })
+    roleList.value = res.data || []
+  } catch (e) {
+    console.error('获取角色列表失败', e)
+  }
+}
+
+const handleCompanyChange = (companyId) => {
+  formData.roleIds = []
+  loadRoleList(companyId)
 }
 
 const handleClose = () => {

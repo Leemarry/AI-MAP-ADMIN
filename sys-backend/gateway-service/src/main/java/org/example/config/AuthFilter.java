@@ -96,9 +96,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     ServerHttpRequest modifiedRequest = request.mutate()
                             .header("X-User-Id", String.valueOf(verifyResponse.getUserId()))
                             .header("X-Username", verifyResponse.getUsername())
-//                            .header("X-Roles", verifyResponse.getRoles())
-//                            // 网关标识
-//                            .header("X-Internal-Request", "gateway")
+                            .header("X-Company-Id", verifyResponse.getCompanyId() != null ? String.valueOf(verifyResponse.getCompanyId()) : "")
                             .build();
 
                     return chain.filter(exchange.mutate().request(modifiedRequest).build());

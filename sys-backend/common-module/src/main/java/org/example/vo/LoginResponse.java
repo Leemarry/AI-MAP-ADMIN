@@ -26,4 +26,7 @@ public class LoginResponse {
     private String portalUrl;
 
     private String avatarUrl;
+
+    /** 所属公司ID */
+    private Long companyId;
 }

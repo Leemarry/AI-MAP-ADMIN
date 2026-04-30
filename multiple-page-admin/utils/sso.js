@@ -83,7 +83,8 @@ export function createSSOGuard(config = {}) {
             userId: data.data.userId,
             username: data.data.username,
             nickname: data.data.nickname,
-            avatarUrl: data.data.avatarUrl
+            avatarUrl: data.data.avatarUrl,
+            companyId: data.data.companyId
           })
           appStore.setAppLoading(false)
           return {

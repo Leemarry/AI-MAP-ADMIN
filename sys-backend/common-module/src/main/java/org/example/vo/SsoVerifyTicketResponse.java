@@ -20,4 +20,7 @@ public class SsoVerifyTicketResponse {
     private String nickname;
 
     private String avatarUrl;
+
+    /** 所属公司ID */
+    private Long companyId;
 }

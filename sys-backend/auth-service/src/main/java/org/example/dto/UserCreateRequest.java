@@ -2,6 +2,8 @@ package org.example.dto;
 
 import lombok.Data;
 
+import java.util.List;
+
 /**
  * 创建用户请求 DTO
  * 
@@ -29,4 +31,8 @@ public class UserCreateRequest {
     private Integer gender;
     private Integer userType;
     private Long avatar;
+    /** 所属公司ID */
+    private Long companyId;
+    /** 角色ID列表 */
+    private List<Long> roleIds;
 }
