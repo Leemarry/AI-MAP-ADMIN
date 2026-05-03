@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useAppStore, useUserStore } from '../stores'
+import { useMenuStore } from '../pages/admin/stores/menu'
 
 /**
  * 从 URL 中解析查询参数，兼容 Hash 模式
@@ -47,10 +48,13 @@ export function createSSOGuard(config = {}) {
   return async (to, from) => {
     const appStore = useAppStore()
     const userStore = useUserStore()
+    const menuStore = useMenuStore()
     const token = localStorage.getItem(tokenKey)
 
-    // 1. 已登录 → 关闭 loading 并放行
     if (token) {
+      if (menuStore.menuList.length === 0) {
+        await menuStore.fetchUserMenus()
+      }
       appStore.setAppLoading(false)
       return true
     }
@@ -86,6 +90,11 @@ export function createSSOGuard(config = {}) {
             avatarUrl: data.data.avatarUrl,
             companyId: data.data.companyId
           })
+          try {
+            await menuStore.fetchUserMenus()
+          } catch (e) {
+            console.error('获取用户菜单失败', e)
+          }
           appStore.setAppLoading(false)
           return {
             path: to.path,

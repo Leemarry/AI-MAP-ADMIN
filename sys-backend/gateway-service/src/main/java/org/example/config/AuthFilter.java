@@ -62,6 +62,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
         String token = request.getHeaders().getFirst(HEADER_NAME);
 
         LogUtils.info(AuthFilter.class, "请求路径: " + path);
+        if(path =="/sso/role-menu/user-menus"){
+            System.out.println("/sso/role-menu/user-menus");
+        }
         LogUtils.info(AuthFilter.class, "Token: " + token);
 
         // 判断是否为白名单请求，以及一些内置不需要验证的请求。(登录请求也包含其中)。
@@ -132,10 +135,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
         response.getHeaders().add("Content-Type", "application/json;charset=UTF-8");
 
-        // 拼接重定向URL，包含原始请求路径
-        String originalPath = request.getURI().getPath();
-        String fullRedirectUrl = redirectUrl + "?redirect=" + encodeURL(originalPath);
-        response.getHeaders().add("X-Redirect-Url", fullRedirectUrl);
+        response.getHeaders().add("X-Redirect-Url", redirectUrl);
 
         Result<Void> result = Result.error(message);
         ObjectMapper objectMapper = new ObjectMapper();

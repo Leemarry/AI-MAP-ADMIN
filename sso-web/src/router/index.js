@@ -18,8 +18,23 @@ const router = createRouter({
       path: '/portal',
       name: 'portal',
       component: PortalView
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'notFound',
+      beforeEnter: (to) => {
+        return { path: '/login', replace: true }
+      }
     }
   ]
+})
+
+router.beforeEach((to, from, next) => {
+  if (to.name === 'notFound') {
+    next({ path: '/login', replace: true })
+  } else {
+    next()
+  }
 })
 
 export default router

@@ -265,7 +265,13 @@ const initRememberUsername = () => {
 onMounted(async () => {
   let redirect = route.query.redirect || getQueryParamFromUrl(window.location.href, 'redirect')
   if (redirect) {
-    redirectUrl.value = decodeURIComponent(redirect)
+    const decodedRedirect = decodeURIComponent(redirect)
+    const apiPathPattern = /^\/(sso|sys|ai)\//
+    const urlPathPattern = /\/(sso|sys|ai)\//
+    const isApiPath = apiPathPattern.test(decodedRedirect) || (urlPathPattern.test(decodedRedirect) && !decodedRedirect.includes('.html'))
+    if (!isApiPath) {
+      redirectUrl.value = decodedRedirect
+    }
   }
   console.log("重定向", redirectUrl.value);
   

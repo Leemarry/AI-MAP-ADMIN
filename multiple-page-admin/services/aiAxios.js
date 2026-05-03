@@ -30,10 +30,9 @@ service.interceptors.response.use(
     ElMessage.error(errorMsg)
     if (error.response?.status === 401) {
       localStorage.removeItem('BUSINESS_TOKEN')
-      const redirectUrl = error.response?.headers?.['x-redirect-url']
-      if (redirectUrl) {
-        window.location.href = redirectUrl
-      }
+      const baseUrl = error.response?.headers?.['x-redirect-url'] || import.meta.env.VITE_SSO_LOGIN_URL
+      const currentPageUrl = window.location.href
+      window.location.href = `${baseUrl}?redirect=${encodeURIComponent(currentPageUrl)}`
     }
     return Promise.reject(error)
   }

@@ -71,12 +71,13 @@
 import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '../../stores'
+import { useMenuStore } from './stores/menu'
 import AdminHeader from './components/AdminHeader.vue'
 import TabBar from './components/TabBar.vue'
-import { menuApi } from '@admin/api/menu'
 
 const route = useRoute()
 const appStore = useAppStore()
+const menuStore = useMenuStore()
 const isCollapse = ref(false)
 const activeMenu = computed(() => route.path)
 const chatUrl = computed(() => {
@@ -84,7 +85,8 @@ const chatUrl = computed(() => {
   return `${origin}/index.html#/chat`
 })
 
-const menuList = ref([])
+const menuList = computed(() => menuStore.menuList)
+
 const iconMap = {
   'DASHBOARD': 'fa-gauge-high',
   'SYSTEM': 'fa-gear',
@@ -108,22 +110,6 @@ const iconMap = {
   'TEAM': 'fa-user-group'
 }
 
-const fetchUserMenus = async () => {
-  try {
-    const res = await menuApi.getUserMenus()
-    menuList.value = res.data || []
-  } catch (e) {
-    console.error('获取用户菜单失败', e)
-    menuList.value = getDefaultMenus()
-  }
-}
-
-const getDefaultMenus = () => {
-  return [
-    { id: 1, menuName: '仪表盘', menuCode: 'DASHBOARD', path: '/', menuType: 2, icon: 'fa-gauge-high', children: [] }
-  ]
-}
-
 const getMenuIcon = (menu) => {
   if (menu.icon) return menu.icon
   return iconMap[menu.menuCode] || 'fa-circle'
@@ -132,8 +118,6 @@ const getMenuIcon = (menu) => {
 const toggleCollapse = () => {
   isCollapse.value = !isCollapse.value
 }
-
-fetchUserMenus()
 </script>
 
 <style scoped lang="scss">

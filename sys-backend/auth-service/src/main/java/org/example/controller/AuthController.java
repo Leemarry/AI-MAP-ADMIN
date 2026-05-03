@@ -49,7 +49,7 @@ public class AuthController {
     public Result<LoginResponse> login(@RequestBody LoginRequest request, HttpServletResponse httpServletResponse) {
         try {
             LoginResponse response = authService.login(request);
-            response.setPortalUrl("http://localhost:8025/#/portal");
+            response.setPortalUrl("http://localhost:8025/portal");
             Cookie sessionCookie = new Cookie("sso_session_token", response.getRefreshToken());
             sessionCookie.setHttpOnly(true);
             sessionCookie.setMaxAge(7 * 24 * 3600);
