@@ -128,6 +128,12 @@
             <!-- AI 助手消息 -->
             <template v-else>
               <div class="ai-message-wrapper">
+                <!-- 智能体名称标签 -->
+                <div v-if="msg.agentName" class="agent-label">
+                  <i class="fa-solid fa-robot"></i>
+                  <span>{{ getAgentDisplayName(msg.agentName) }}</span>
+                </div>
+
                 <!-- 思考内容折叠面板 -->
                 <div v-if="msg.reasoningContent || msg.status === 'streaming'" class="collapsible-panel thinking-panel">
                   <div class="collapsible-header" @click="toggleCollapsed(msg, 'thinking')">
@@ -228,6 +234,7 @@
                 <button class="toolbar-btn tag-btn" title="百度百科" @click="baiduBaikeEnabled = !baiduBaikeEnabled" :class="{ active: baiduBaikeEnabled }">
                  <i class="fa-solid fa-book-atlas"></i><span>百度百科</span>
                 </button>
+                <ExpertModeSelector v-model="expertMode" :options="expertOptions" />
               </div>
               <div class="toolbar-right">
                 <div class="switch-btns" ref="rightIcons" v-if="!isRecording">
@@ -254,7 +261,7 @@
 
       <!-- 地图面板 -->
       <div class="map-panel" v-if="mapVisible">
-        <MapContainer />
+        <MapContainer ref="mapContainerRef" />
       </div>
     </div>
 
@@ -285,6 +292,8 @@ import {
 import './styles/markdown-styles.css'
 import StreamWorker from './workers/stream-worker.js?worker'
 import MapContainer from './components/MapContainer.vue'
+import ExpertModeSelector from './components/ExpertModeSelector.vue'
+import { handleExpertModeData } from './utils/expert-mode-handler'
 
 // ============================================================
 // WebWorker 管理
@@ -304,7 +313,14 @@ const initStreamWorker = () => {
       
       switch (type) {
         case 'STREAM_UPDATE':
-          // Worker 处理后的数据，推入缓冲池由 RAF 批量更新
+          if (result.agentChanged && currentAssistantMsg.value) {
+            currentAssistantMsg.value.status = 'finished'
+            const newMsg = createEmptyAssistantMsg(result.agentName)
+            messageList.value.push(newMsg)
+            currentAssistantMsg.value = newMsg
+          } else if (result.agentName && currentAssistantMsg.value && !currentAssistantMsg.value.agentName) {
+            currentAssistantMsg.value.agentName = result.agentName
+          }
           pushToStreamBuffer(currentAssistantMsg.value, result)
           scheduleStreamUpdate(updateAssistantMsg, scrollToBottom)
           break
@@ -315,6 +331,18 @@ const initStreamWorker = () => {
           break
         case 'STREAM_ERROR':
           console.error('[StreamWorker] Error:', error)
+          break
+        case 'EXPERT_MODE_DATA':
+          // 专家模式数据，通过 SSE event 类型标记模式，textContent 包含完整 JSON
+          if (mapContainerRef.value) {
+            const mapInstance = mapContainerRef.value.getMapInstance()
+            handleExpertModeData(
+              e.data.event,
+              e.data.textContent,
+              mapInstance,
+              (showMap) => { if (showMap) mapVisible.value = true }
+            )
+          }
           break
       }
     }
@@ -358,6 +386,7 @@ const sidebarStore = useChatSidebarStore()
 
 // DOM refs（旧有，保留用于兼容）
 const chatContainerRef = ref(null)
+const mapContainerRef = ref(null)
 const emptyState = ref(null)
 const inputBox = ref(null)
 const rightIcons = ref(null)
@@ -379,6 +408,11 @@ const tempThreadId = ref(null)
 const isTempIdUsed = ref(false)
 const thinkingEnabled = ref(false)
 const baiduBaikeEnabled = ref(false)
+const expertMode = ref(null)
+const expertOptions = [
+  { label: '地图大师', value: 'MAP_MASTER', icon: 'fa-solid fa-map-location-dot' },
+  { label: '系统顾问', value: 'SYSTEM_ADVISOR', icon: 'fa-solid fa-server' }
+]
 const loadingHistory = ref(false)
 const mapVisible = ref(false)
 
@@ -392,6 +426,7 @@ const toggleMap = () => {
 // {
 //   id: string,              // 唯一标识
 //   type: 'user' | 'assistant',
+//   agentName: string,       // 智能体名称（仅 assistant 类型）
 //   textContent: string,     // 正式回复文本
 //   reasoningContent: string, // 思考内容
 //   thinkingFinished: boolean, // 思考是否完成
@@ -400,6 +435,20 @@ const toggleMap = () => {
 //   status: 'streaming' | 'finished',
 //   collapsedKeys: Set       // 折叠状态 Map，key 为 'thinking' | 'tool-{idx}' | 'result-{idx}'
 // }
+
+const AGENT_DISPLAY_NAMES = {
+  'chat_agent': '智能助手',
+  'chat_dynamic_agent': '智能助手',
+  'map_check_agent': '地图校验',
+  'map_response_agent': '地图响应',
+  'map_master_workflow': '地图大师',
+  'gaode_mcp_agent': '地图助手',
+  'system_advisor_agent': '系统顾问'
+}
+
+const getAgentDisplayName = (agentName) => {
+  return AGENT_DISPLAY_NAMES[agentName] || agentName || '智能助手'
+}
 // ============================================================
 const messageList = ref([])
 
@@ -469,9 +518,10 @@ const getCollapsedState = (msg, panelType, panelIdx = 0) => {
  * 创建空的助手消息对象（用于流式更新）
  * @returns {Object} 助手消息对象
  */
-const createEmptyAssistantMsg = () => ({
+const createEmptyAssistantMsg = (agentName = '') => ({
   id: generateMsgId(),
   type: 'assistant',
+  agentName: agentName,
   textContent: '',
   reasoningContent: '',
   thinkingFinished: false,
@@ -755,7 +805,8 @@ const sendMessage = async () => {
   try {
     const result = chatApi.streamChat(text, currentThreadId.value, {
       thinking: thinkingEnabled.value,
-      baiduBaike: baiduBaikeEnabled.value
+      baiduBaike: baiduBaikeEnabled.value,
+      expertMode: expertMode.value
     })
     for await (const data of result.stream()) {
       // 将原始数据发送给 WebWorker 处理
@@ -825,7 +876,7 @@ const selectThread = async (threadId) => {
 
         // ASSISTANT / TOOL 类型 → 统一转换为 assistant 消息
         if (mt === 'ASSISTANT' || mt === 'TOOL') {
-          const assistantMsg = createEmptyAssistantMsg()
+          const assistantMsg = createEmptyAssistantMsg(msg.agentName || '')
 
           // 填充文本内容
           if (msg.textContent) {
@@ -1364,6 +1415,24 @@ onUnmounted(() => {
   border-radius: 14px 14px 14px 4px;
   will-change: transform;
   transform: translateZ(0);
+}
+
+.agent-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #e0edff, #d4e4ff);
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 10px;
+  letter-spacing: 0.3px;
+}
+
+.agent-label i {
+  font-size: 10px;
 }
 
 /* 连续 AI 消息的圆角处理 */

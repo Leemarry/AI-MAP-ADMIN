@@ -6,6 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Vite App</title>
   </head>
+
+  <script>
+// 永久干掉高德地图 Canvas 警告
+document.createElement('canvas').getContext('2d'); // 提前初始化
+const _getContext = HTMLCanvasElement.prototype.getContext;
+HTMLCanvasElement.prototype.getContext = function(a, b) {
+  if (a === "2d") {
+    b = b || {};
+    b.willReadFrequently = true;
+  }
+  return _getContext.call(this, a, b);
+};
+</script>
   <body>
     <div id="app"></div>
     <script type="module" src="/src/main.js"></script>

@@ -8,33 +8,31 @@
  * Worker → 主线程: { type: 'STREAM_UPDATE', result: processedData }
  * Worker → 主线程: { type: 'STREAM_ERROR', error: errorMsg }
  * Worker → 主线程: { type: 'STREAM_COMPLETE' }
+ * Worker → 主线程: { type: 'EXPERT_MODE_DATA', event: string, textContent: string }  // 专家模式结构化数据
  */
 
 // 文本拼接缓冲区
 let textBuffer = ''
 let reasoningBuffer = ''
+let lastAgentName = ''
 
-/**
- * 处理 SSE 原始数据
- * @param {string} rawData - SSE 原始数据字符串
- */
 const processStreamData = (rawData) => {
   try {
-    // 解析 JSON
     const data = JSON.parse(rawData)
     const { messageType } = data
+    const agentName = data.agentName || ''
 
     if (messageType === 'ASSISTANT_STREAMING') {
-      // 拼接文本内容
       if (data.textContent) {
         textBuffer += data.textContent
       }
-      // 拼接思考内容
       if (data.reasoningContent) {
         reasoningBuffer += data.reasoningContent
       }
 
-      // 发送处理后的数据到主线程
+      const agentChanged = agentName && lastAgentName && agentName !== lastAgentName
+      if (agentName) lastAgentName = agentName
+
       self.postMessage({
         type: 'STREAM_UPDATE',
         result: {
@@ -44,17 +42,20 @@ const processStreamData = (rawData) => {
           accumulatedText: textBuffer,
           accumulatedReasoning: reasoningBuffer,
           thinkingFinished: textBuffer.length > 0,
+          agentName: agentName,
+          agentChanged: agentChanged,
           timestamp: data.timestamp || Date.now()
         }
       })
     } else if (messageType === 'ASSISTANT_FINISHED') {
-      // 完成状态
       if (data.textContent) {
         textBuffer += data.textContent
       }
       if (data.reasoningContent) {
         reasoningBuffer += data.reasoningContent
       }
+
+      if (agentName) lastAgentName = agentName
 
       self.postMessage({
         type: 'STREAM_UPDATE',
@@ -65,34 +66,43 @@ const processStreamData = (rawData) => {
           accumulatedText: textBuffer,
           accumulatedReasoning: reasoningBuffer,
           thinkingFinished: true,
+          agentName: agentName,
           timestamp: data.timestamp || Date.now()
         }
       })
 
+      // 专家模式数据：通过 SSE event 类型标记，独立发送供模式处理器使用
+      if (data._sseEvent && data._sseEvent.startsWith('expert-mode-')) {
+        self.postMessage({
+          type: 'EXPERT_MODE_DATA',
+          event: data._sseEvent,
+          textContent: data.textContent || ''
+        })
+      }
+
       self.postMessage({ type: 'STREAM_COMPLETE' })
     } else if (messageType === 'TOOL_CALL') {
-      // 工具调用
       self.postMessage({
         type: 'STREAM_UPDATE',
         result: {
           messageType: 'TOOL_CALL',
           toolCalls: data.toolCalls || [],
+          agentName: agentName,
           timestamp: data.timestamp || Date.now()
         }
       })
     } else if (messageType === 'TOOL_RESULT') {
-      // 工具结果
       self.postMessage({
         type: 'STREAM_UPDATE',
         result: {
           messageType: 'TOOL_RESULT',
           toolResults: data.toolResults || [],
+          agentName: agentName,
           timestamp: data.timestamp || Date.now()
         }
       })
     }
   } catch (error) {
-    // JSON 解析失败，发送错误信息
     self.postMessage({
       type: 'STREAM_ERROR',
       error: error.message,
@@ -107,6 +117,7 @@ const processStreamData = (rawData) => {
 const resetWorker = () => {
   textBuffer = ''
   reasoningBuffer = ''
+  lastAgentName = ''
 }
 
 /**

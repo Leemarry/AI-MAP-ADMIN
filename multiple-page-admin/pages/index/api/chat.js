@@ -79,19 +79,31 @@ export const chatApi = {
             buffer = parts.pop()
             for (const part of parts) {
               const lines = part.split('\n')
+              let eventType = null
+              let jsonStr = null
               for (const line of lines) {
                 // 跳过 SSE 注释行
                 if (line.startsWith(':')) continue
+                // 捕获 event 类型
+                if (line.startsWith('event:')) {
+                  eventType = line.slice(6).trim()
+                }
                 // 提取 data: 后面的 JSON 字符串
                 if (line.startsWith('data:')) {
-                  const jsonStr = line.slice(5).trim()
-                  if (!jsonStr) continue
-                  try {
-                    yield JSON.parse(jsonStr)
-                  } catch (e) {
-                    // JSON 解析失败，静默跳过
-                    continue
+                  jsonStr = line.slice(5).trim()
+                }
+              }
+              // 如果有 data 数据，解析并附加 event 类型后 yield
+              if (jsonStr) {
+                try {
+                  const parsed = JSON.parse(jsonStr)
+                  if (eventType) {
+                    parsed._sseEvent = eventType
                   }
+                  yield parsed
+                } catch (e) {
+                  // JSON 解析失败，静默跳过
+                  continue
                 }
               }
             }
@@ -99,16 +111,26 @@ export const chatApi = {
           // 处理流结束后缓冲区中可能残留的最后一条数据
           if (buffer.trim()) {
             const lines = buffer.split('\n')
+            let eventType = null
+            let jsonStr = null
             for (const line of lines) {
               if (line.startsWith(':')) continue
+              if (line.startsWith('event:')) {
+                eventType = line.slice(6).trim()
+              }
               if (line.startsWith('data:')) {
-                const jsonStr = line.slice(5).trim()
-                if (!jsonStr) continue
-                try {
-                  yield JSON.parse(jsonStr)
-                } catch (e) {
-                  continue
+                jsonStr = line.slice(5).trim()
+              }
+            }
+            if (jsonStr) {
+              try {
+                const parsed = JSON.parse(jsonStr)
+                if (eventType) {
+                  parsed._sseEvent = eventType
                 }
+                yield parsed
+              } catch (e) {
+                // JSON 解析失败，静默跳过
               }
             }
           }

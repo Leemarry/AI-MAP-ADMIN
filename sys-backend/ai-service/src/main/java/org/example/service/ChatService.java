@@ -1,6 +1,7 @@
 package org.example.service;
 
 import com.alibaba.cloud.ai.graph.RunnableConfig;
+import com.alibaba.cloud.ai.graph.agent.Agent;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
 import com.alibaba.cloud.ai.graph.exception.GraphRunnerException;
 import com.alibaba.cloud.ai.graph.streaming.OutputType;
@@ -22,9 +23,6 @@ import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
 
 import java.util.*;
-import java.util.concurrent.atomic.AtomicReference;
-
-import static com.alibaba.cloud.ai.graph.streaming.OutputType.AGENT_MODEL_STREAMING;
 
 /**
  * 聊天服务
@@ -69,7 +67,7 @@ public class ChatService {
         ChatMetadata metadata = request.getMetadata();
 
         boolean needDynamic = metadata != null && metadata.hasAnyEnabled();
-        ReactAgent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
+        Agent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
 
         if (threadId == null || threadId.isBlank()) {
             threadId = UUID.randomUUID().toString();
@@ -90,31 +88,29 @@ public class ChatService {
 
         try {
             return agentToUse.stream(message, runnableConfig)
-                    // 记录历史（不影响主数据流）
                     .doOnNext(nodeOutput -> {
                         if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                             historyStorage.saveNodeOutput(nodeOutput, finalThreadId);
-
+                            String node = nodeOutput.node();
+                            String agentName = nodeOutput.agent();
                             Message outputMessage = streamingOutput.message();
                             if (outputMessage instanceof AssistantMessage assistantMessage) {
                                 if (assistantMessage.hasToolCalls()) {
                                     for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
-                                        log.info("🔧 [调用工具] {} -> {}", tc.name(), tc.arguments());
+                                        log.info("🔧 [{}] 调用工具 {} -> {}", agentName, tc.name(), tc.arguments());
                                     }
                                 }
                                 if (assistantMessage.getMetadata() != null
                                         && assistantMessage.getMetadata().containsKey("reasoningContent")) {
-                                    log.info("💭 [思考内容]: {}", assistantMessage.getMetadata().get("reasoningContent"));
+                                    log.info("💭 [{}]: {}", agentName, assistantMessage.getMetadata().get("reasoningContent"));
                                 }
                             } else if (outputMessage instanceof ToolResponseMessage trm) {
                                 for (ToolResponseMessage.ToolResponse resp : trm.getResponses()) {
-                                    log.info("🔧 [工具返回] {} -> {}", resp.name(), resp.responseData());
+                                    log.info("🔧 [{}] 工具返回 {} -> {}", agentName, resp.name(), resp.responseData());
                                 }
                             }
                         }
                     })
-                    // 将各种 OutputType 映射为 SSE event JSON
-                    // 使用 handle 而非 map，因为 handle 允许选择性不发射事件（return; 即可）
                     .<ServerSentEvent<String>>handle((nodeOutput, sink) -> {
                         if (!(nodeOutput instanceof StreamingOutput<?> streamingOutput)) {
                             return;
@@ -122,11 +118,16 @@ public class ChatService {
 
                         OutputType outputType = streamingOutput.getOutputType();
                         Message outputMessage = streamingOutput.message();
+                        String currentAgentName = nodeOutput.agent();
 
                         Map<String, Object> eventData = new HashMap<>();
                         eventData.put("timestamp", System.currentTimeMillis());
+                        if (currentAgentName != null && !currentAgentName.isEmpty()) {
+                            eventData.put("agentName", currentAgentName);
+                        }
 
                         boolean shouldEmit = true;
+                        String eventType = null;
 
                         switch (outputType) {
                             case AGENT_MODEL_STREAMING -> {
@@ -188,6 +189,10 @@ public class ChatService {
                                 } else {
                                     // 完成状态，发射 ASSISTANT_FINISHED
                                     eventData.put("messageType", "ASSISTANT_FINISHED");
+                                    // 专家模式下设置 SSE event 类型
+                                    if (metadata != null && metadata.getExpertMode() != null) {
+                                        eventType = "expert-mode-" + metadata.getExpertMode();
+                                    }
                                     if (outputMessage instanceof AssistantMessage assistantMessage) {
                                         String text = assistantMessage.getText();
                                         if (text != null && !text.isEmpty()) {
@@ -229,7 +234,11 @@ public class ChatService {
                         if (shouldEmit) {
                             try {
                                 String json = objectMapper.writeValueAsString(eventData);
-                                sink.next(ServerSentEvent.<String>builder().data(json).build());
+                                ServerSentEvent.Builder<String> builder = ServerSentEvent.<String>builder().data(json);
+                                if (eventType != null) {
+                                    builder.event(eventType);
+                                }
+                                sink.next(builder.build());
                             } catch (Exception e) {
                                 log.error("序列化SSE事件数据失败", e);
                             }
@@ -255,7 +264,7 @@ public class ChatService {
         ChatMetadata metadata = request.getMetadata();
 
         boolean needDynamic = metadata != null && metadata.hasAnyEnabled();
-        ReactAgent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
+        Agent agentToUse = needDynamic ? dynamicAgentFactory.createAgent(metadata) : chatAgent;
 
         if (threadId == null || threadId.isBlank()) {
             threadId = UUID.randomUUID().toString();
@@ -284,21 +293,22 @@ public class ChatService {
                     .doOnNext(nodeOutput -> {
                         if (nodeOutput instanceof StreamingOutput<?> streamingOutput) {
                             historyStorage.saveNodeOutput(nodeOutput, finalThreadId);
-
+                            String node = nodeOutput.node();
+                            String agentName = nodeOutput.agent();
                             Message outputMessage = streamingOutput.message();
                             if (outputMessage instanceof AssistantMessage assistantMessage) {
                                 if (assistantMessage.hasToolCalls()) {
                                     for (AssistantMessage.ToolCall tc : assistantMessage.getToolCalls()) {
-                                        log.info("🔧 [调用工具] {} -> {}", tc.name(), tc.arguments());
+                                        log.info("🔧 [{}] 调用工具 {} -> {}", agentName, tc.name(), tc.arguments());
                                     }
                                 }
                                 if (assistantMessage.getMetadata() != null
                                         && assistantMessage.getMetadata().containsKey("reasoningContent")) {
-                                    log.info("💭 [思考内容]: {}", assistantMessage.getMetadata().get("reasoningContent"));
+                                    log.info("💭 [{}]: {}", agentName, assistantMessage.getMetadata().get("reasoningContent"));
                                 }
                             } else if (outputMessage instanceof ToolResponseMessage trm) {
                                 for (ToolResponseMessage.ToolResponse resp : trm.getResponses()) {
-                                    log.info("🔧 [工具返回] {} -> {}", resp.name(), resp.responseData());
+                                    log.info("🔧 [{}] 工具返回 {} -> {}", agentName, resp.name(), resp.responseData());
                                 }
                             }
                         }
@@ -310,6 +320,7 @@ public class ChatService {
 
                         OutputType outputType = streamingOutput.getOutputType();
                         Message outputMessage = streamingOutput.message();
+                        String currentAgentName = nodeOutput.agent();
 
                         // old: 原来的逐字推送逻辑已注释，改为下方的分片推送逻辑
                         /* old - 逐字推送（已废弃）
@@ -354,6 +365,9 @@ public class ChatService {
                         // 新：分片推送逻辑 - 使用缓冲区累积字符
                         Map<String, Object> eventData = new HashMap<>();
                         eventData.put("timestamp", System.currentTimeMillis());
+                        if (currentAgentName != null && !currentAgentName.isEmpty()) {
+                            eventData.put("agentName", currentAgentName);
+                        }
                         boolean shouldEmit = false;
 
                         switch (outputType) {
@@ -411,24 +425,26 @@ public class ChatService {
                                 }
                             }
                             case AGENT_MODEL_FINISHED -> {
-                                // 完成时推送剩余缓冲区内容
-                                if (textBuffer.length() > 0 || reasoningBuffer.length() > 0) {
-                                    eventData.put("messageType", "ASSISTANT_STREAMING");
-                                    if (textBuffer.length() > 0) {
-                                        eventData.put("textContent", textBuffer.toString());
-                                    }
-                                    if (reasoningBuffer.length() > 0) {
-                                        eventData.put("reasoningContent", reasoningBuffer.toString());
-                                    }
-                                    shouldEmit = true;
-                                    textBuffer.setLength(0);
-                                    reasoningBuffer.setLength(0);
-                                }
-
-                                // 然后发送完成信号
+                                // 完成时先推送剩余缓冲区内容，再发送完成信号
+                                // 合并为一次发射避免 "Cannot emit more than one data" 错误
                                 Map<String, Object> finishEvent = new HashMap<>();
                                 finishEvent.put("messageType", "ASSISTANT_FINISHED");
                                 finishEvent.put("timestamp", System.currentTimeMillis());
+                                if (currentAgentName != null && !currentAgentName.isEmpty()) {
+                                    finishEvent.put("agentName", currentAgentName);
+                                }
+
+                                // 先追加剩余缓冲区内容
+                                if (textBuffer.length() > 0) {
+                                    finishEvent.put("textContent", textBuffer.toString());
+                                    textBuffer.setLength(0);
+                                }
+                                if (reasoningBuffer.length() > 0) {
+                                    finishEvent.put("reasoningContent", reasoningBuffer.toString());
+                                    reasoningBuffer.setLength(0);
+                                }
+
+                                // 补充最终消息的完整内容
                                 if (outputMessage instanceof AssistantMessage assistantMessage) {
                                     String text = assistantMessage.getText();
                                     if (text != null && !text.isEmpty()) {
@@ -440,9 +456,15 @@ public class ChatService {
                                                 assistantMessage.getMetadata().get("reasoningContent"));
                                     }
                                 }
+
                                 try {
                                     String finishJson = objectMapper.writeValueAsString(finishEvent);
-                                    sink.next(ServerSentEvent.<String>builder().data(finishJson).build());
+                                    ServerSentEvent.Builder<String> builder = ServerSentEvent.<String>builder().data(finishJson);
+                                    // 专家模式下设置 SSE event 类型
+                                    if (metadata != null && metadata.getExpertMode() != null) {
+                                        builder.event("expert-mode-" + metadata.getExpertMode());
+                                    }
+                                    sink.next(builder.build());
                                 } catch (Exception e) {
                                     log.error("序列化SSE完成事件失败", e);
                                 }

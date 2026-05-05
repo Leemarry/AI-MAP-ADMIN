@@ -2,7 +2,9 @@ package org.example.factory;
 
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.graph.StateGraph;
+import com.alibaba.cloud.ai.graph.agent.Agent;
 import com.alibaba.cloud.ai.graph.agent.ReactAgent;
+import com.alibaba.cloud.ai.graph.agent.flow.agent.SequentialAgent;
 import com.alibaba.cloud.ai.graph.agent.hook.Hook;
 import com.alibaba.cloud.ai.graph.agent.hook.skills.SkillsAgentHook;
 import com.alibaba.cloud.ai.graph.checkpoint.BaseCheckpointSaver;
@@ -10,6 +12,7 @@ import com.alibaba.cloud.ai.graph.checkpoint.savers.redis.RedisSaver;
 import com.alibaba.cloud.ai.graph.skills.registry.SkillRegistry;
 import com.alibaba.cloud.ai.graph.skills.registry.classpath.ClasspathSkillRegistry;
 import org.example.config.OptimizedRedisSaver;
+import org.example.enums.ExpertMode;
 import org.example.hook.MemoryTrimmingHook;
 import org.example.model.chat.ChatMetadata;
 import org.example.tool.BaiduBaikeTool;
@@ -21,6 +24,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.tool.ToolCallback;
+import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.ai.tool.method.MethodToolCallbackProvider;
 
 import java.util.ArrayList;
@@ -40,18 +44,34 @@ public class DynamicAgentFactory {
 
     private final ChatModel chatModel;
     private final RedissonClient chatRedissonClient;
+    private final ReactAgent mapCheckAgent;
+    private final ReactAgent mapResponseAgent;
+    private final ToolCallbackProvider toolCallbackProvider;
 
-    public DynamicAgentFactory(ChatModel chatModel, RedissonClient chatRedissonClient) {
+    public DynamicAgentFactory(ChatModel chatModel, RedissonClient chatRedissonClient,
+                               ReactAgent mapCheckAgent, ReactAgent mapResponseAgent,
+                               ToolCallbackProvider toolCallbackProvider) {
         this.chatModel = chatModel;
         this.chatRedissonClient = chatRedissonClient;
+        this.mapCheckAgent = mapCheckAgent;
+        this.mapResponseAgent = mapResponseAgent;
+        this.toolCallbackProvider = toolCallbackProvider;
     }
 
     /**
      * 根据元信息创建智能体
      */
-    public ReactAgent createAgent(ChatMetadata metadata) {
+    public Agent createAgent(ChatMetadata metadata) {
         if (metadata == null) {
             metadata = new ChatMetadata();
+        }
+
+        if (metadata.getExpertMode() == ExpertMode.MAP_MASTER) {
+            return SequentialAgent.builder()
+                    .name("map_master_workflow")
+                    .description("地图大师工作流：先校验输入是否地图相关，再生成响应")
+                    .subAgents(List.of(mapCheckAgent, mapResponseAgent))
+                    .build();
         }
 
         RedisSaver baseRedisSaver = RedisSaver.builder()
@@ -126,6 +146,11 @@ public class DynamicAgentFactory {
                     .toolObjects(new BingImageTool()).build().getToolCallbacks()) {
                 tools.add(callback);
             }
+        }
+
+        if (metadata.getExpertMode() == ExpertMode.MAP_MASTER) {
+            log.info("加载高德 MCP 工具");
+            tools.addAll(List.of(toolCallbackProvider.getToolCallbacks()));
         }
 
         // 扩展点：RAG 系统库查询

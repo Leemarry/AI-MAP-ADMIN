@@ -3,6 +3,7 @@ package org.example.model.chat;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.example.enums.ExpertMode;
 
 @Data
 @NoArgsConstructor
@@ -25,10 +26,9 @@ public class ChatMetadata {
     private Boolean bingImage = false;
 
     /**
-     * 扩展字段，用于后续新增元信息
+     * 专家模式（MAP_MASTER=地图大师, SYSTEM_ADVISOR=系统顾问），null 表示未选择
      */
-    // 预留：RAG 系统库查询
-    // private Boolean ragQuery = false;
+    private ExpertMode expertMode;
 
     /**
      * 是否有任何功能被启用
@@ -36,6 +36,7 @@ public class ChatMetadata {
     public boolean hasAnyEnabled() {
         return Boolean.TRUE.equals(thinking)
                 || Boolean.TRUE.equals(baiduBaike)
-                || Boolean.TRUE.equals(bingImage);
+                || Boolean.TRUE.equals(bingImage)
+                || expertMode != null;
     }
 }

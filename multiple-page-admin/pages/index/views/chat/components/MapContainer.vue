@@ -9,7 +9,8 @@ onMounted(() => {
   AMapLoader.load({
     key: "e926705f1b7009596024aacae3c9a040",
     version: "2.0",
-    plugins: [],
+    // 预加载热力图插件，供 amap-action-handler 使用
+    plugins: ["AMap.HeatMap"],
   })
     .then((AMap) => {
       map = new AMap.Map(mapContainer.value, {
@@ -25,6 +26,18 @@ onMounted(() => {
 
 onUnmounted(() => {
   map?.destroy();
+});
+
+/**
+ * 暴露地图实例给父组件
+ * 供 ExpertModeHandler → amap-action-handler 调用地图操作
+ */
+const getMapInstance = () => {
+  return map;
+};
+
+defineExpose({
+  getMapInstance,
 });
 </script>
 

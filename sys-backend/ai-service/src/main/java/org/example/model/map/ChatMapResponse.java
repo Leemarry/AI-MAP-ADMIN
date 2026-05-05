@@ -1,8 +1,10 @@
 package org.example.model.map;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
 import java.util.List;
+
 
 /**
  * 地图对话核心响应
@@ -18,6 +20,7 @@ public class ChatMapResponse {
      * 左侧聊天回复文本
      * AI 对用户查询的自然语言回复
      */
+    @Schema(description = "AI 左侧聊天回复文本，大模型返回的自然语言回答内容")
     private String reply;
 
     /**

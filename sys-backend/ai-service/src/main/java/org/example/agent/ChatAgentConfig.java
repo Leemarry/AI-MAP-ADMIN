@@ -37,8 +37,11 @@ public class ChatAgentConfig {
 
     @Bean
     public DynamicAgentFactory dynamicAgentFactory(
-            @Qualifier("doubaoChatModel") ChatModel doubaoChatModel) {
-        return new DynamicAgentFactory(doubaoChatModel, chatRedissonClient);
+            @Qualifier("doubaoChatModel") ChatModel doubaoChatModel,
+            @Qualifier("mapCheckAgent") ReactAgent mapCheckAgent,
+            @Qualifier("mapResponseAgent") ReactAgent mapResponseAgent,
+            ToolCallbackProvider toolCallbackProvider) {
+        return new DynamicAgentFactory(doubaoChatModel, chatRedissonClient, mapCheckAgent, mapResponseAgent, toolCallbackProvider);
     }
 
     @Bean(name = "ChatAgent")
@@ -125,4 +128,7 @@ public class ChatAgentConfig {
                 .build();
         // DeepSeek v3.1 不能同时开 thinking + 函数调用！
     }
+
+
+
 }
